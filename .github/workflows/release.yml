@@ -77,6 +77,14 @@ jobs:
           args: --latest --strip header --output CHANGELOG.md
           version: 'v2.10.1'
 
+      - name: Use hand-written release notes if present
+        run: |
+          NOTES="docs/release-notes/${GITHUB_REF_NAME}.md"
+          if [[ -f "$NOTES" ]]; then
+            echo "Using $NOTES instead of the generated changelog"
+            cp "$NOTES" CHANGELOG.md
+          fi
+
       - name: Check GitHub releases toggle
         id: check
         run: |
@@ -212,4 +220,4 @@ jobs:
             ${{ runner.os }}-gradle-
 
       - name: Publish to Platforms
-        run: ./gradlew publishMods --stacktrace
+        run: ./gradlew publishReleaseTargets --stacktrace

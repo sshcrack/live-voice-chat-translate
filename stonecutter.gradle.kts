@@ -39,6 +39,18 @@ stonecutter parameters {
 	constants["devtools"] = providers.gradleProperty("live_voice_translate.devtools").orElse("false").map { it.toBoolean() }.get()
 }
 
+// Only the targets verified in game are built for and published by the release workflow.
+val releaseTargets = providers.gradleProperty("live_voice_translate.release_targets").get()
+	.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+tasks.register("buildReleaseTargets") {
+	group = "build"
+	dependsOn(releaseTargets.map { ":$it:buildAndCollect" })
+}
+tasks.register("publishReleaseTargets") {
+	group = "publishing"
+	dependsOn(releaseTargets.map { ":$it:publishMods" })
+}
+
 for (version in stonecutter.versions.map { it.version }.distinct()) tasks.register("publish$version") {
 	group = "publishing"
 	dependsOn(stonecutter.tasks.named("publishMods") { metadata.version == version })

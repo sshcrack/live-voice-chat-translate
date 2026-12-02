@@ -24,9 +24,13 @@ platform {
 			forgeLikeVersionRange.set("[1,)")
 		}
 		required("voicechat_api") {
+			// Platform listings: Simple Voice Chat provides voicechat_api.
+			slug(modrinthSlug = "simple-voice-chat", curseforgeSlug = "simple-voice-chat")
 			forgeLikeVersionRange = "[${prop("voicechat_api_version")},)"
 		}
 		required("gemini_live_lib") {
+			// Gemini Live Library's Modrinth project id (its repo's PUB_MODRINTH_PROJECT_ID) and CurseForge slug.
+			slug(modrinthSlug = "qUJFGi0e", curseforgeSlug = "gemini-live-lib")
 			forgeLikeVersionRange = "[${prop("gemini_live_lib_version")},)"
 		}
 	}

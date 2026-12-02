@@ -117,7 +117,7 @@ abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 			configureMavenPublishing(ctx)
 		}
 
-		if (name !in RELEASE_TARGETS) {
+		if (name !in releaseTargets()) {
 			// Not tested in game (no Gemini Live Library build or no setup screens), so never collected or published.
 			tasks.matching {
 				it.name == "buildAndCollect" || it.name.startsWith("publishMods") ||
@@ -127,10 +127,10 @@ abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 		}
 	}
 
-	companion object {
-		/** Loader/version targets that are verified in game and released. */
-		val RELEASE_TARGETS = setOf("1.21.1-neoforge", "1.20.1-forge")
-	}
+	/** Loader/version targets verified in game and released, from `live_voice_translate.release_targets`. */
+	private fun Project.releaseTargets(): Set<String> =
+		providers.gradleProperty("live_voice_translate.release_targets").orElse("").get()
+			.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
 
 	private fun Project.configureTests() {
 		dependencies.add("testImplementation", dependencies.platform("org.junit:junit-bom:5.14.1"))
