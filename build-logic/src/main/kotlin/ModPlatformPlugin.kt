@@ -116,6 +116,20 @@ abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 		if (envTrue("PUB_MAVEN_ENABLE")) {
 			configureMavenPublishing(ctx)
 		}
+
+		if (name !in RELEASE_TARGETS) {
+			// Not tested in game (no Gemini Live Library build or no setup screens), so never collected or published.
+			tasks.matching {
+				it.name == "buildAndCollect" || it.name.startsWith("publishMods") ||
+					it.name.startsWith("publishModrinth") || it.name.startsWith("publishCurseforge") ||
+					(it.name.startsWith("publish") && it.name.contains("Publication"))
+			}.configureEach { enabled = false }
+		}
+	}
+
+	companion object {
+		/** Loader/version targets that are verified in game and released. */
+		val RELEASE_TARGETS = setOf("1.21.1-neoforge", "1.20.1-forge")
 	}
 
 	private fun Project.configureTests() {
