@@ -16,6 +16,7 @@ public class ForgeClientEventSubscriber {
 	public static void onClientSetup(final FMLClientSetupEvent event) {
 		LiveVoiceTranslate.onInitializeClient();
 		//? if >=1.20.1 {
+		ForgeConsent.initClient();
 		// "Config" button in the mod list opens setup / settings.
 		net.minecraftforge.fml.ModList.get().getModContainerById(LiveVoiceTranslate.MOD_ID).ifPresent(container ->
 			container.registerExtensionPoint(net.minecraftforge.client.ConfigScreenHandler.ConfigScreenFactory.class,

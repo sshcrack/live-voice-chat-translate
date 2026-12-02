@@ -104,7 +104,7 @@ public final class ClientUi {
         ModConfig config = ModConfig.get();
         if (config.isActive()) {
             chat("Translating voice chat into " + me.sshcrack.live_voice_translate.Languages.label(config.getTargetLanguage(gameLanguage()))
-                + ". Other players' voices are sent to Google Gemini; please let them know.");
+                + ", only for players who opted in themselves (their voices are sent to Google Gemini). Others are never sent.");
         }
     }
 

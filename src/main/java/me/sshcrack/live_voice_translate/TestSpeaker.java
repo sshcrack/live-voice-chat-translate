@@ -23,12 +23,18 @@ import java.util.concurrent.TimeUnit;
  * <p>
  * {@code -Dlive_voice_translate.testSpeaker.mode=entity|locational} (default locational) picks the voice chat
  * packet type; {@code .delayMs} the delay (default 5000).
+ * <p>
+ * Consent: the recording is sent under its own channel id, which never appears in a server's consent list, so it is
+ * not translated. With {@code -Dlive_voice_translate.testSpeaker.as=self} it is sent under the receiving player's own
+ * id instead, so it is translated only after that player opted in themselves ({@code /voicetranslate consent}).
+ * Use only synthetic recordings or recordings of people who agreed.
  */
 public final class TestSpeaker {
 
     private static final String WAV = System.getProperty("live_voice_translate.testSpeaker",
         System.getenv("LIVE_VOICE_TRANSLATE_TEST_SPEAKER"));
     private static final String MODE = System.getProperty("live_voice_translate.testSpeaker.mode", "locational");
+    private static final boolean AS_SELF = "self".equals(System.getProperty("live_voice_translate.testSpeaker.as", ""));
     private static final long DELAY_MS = Long.getLong("live_voice_translate.testSpeaker.delayMs", 5000L);
     private static ScheduledExecutorService scheduler;
 
@@ -55,7 +61,8 @@ public final class TestSpeaker {
         try {
             short[] audio = WavReader.read48kMono(Paths.get(WAV));
             ServerPlayer player = connection.getPlayer();
-            UUID channelId = UUID.nameUUIDFromBytes(("live_voice_translate:test_speaker:" + MODE).getBytes());
+            UUID channelId = AS_SELF ? player.getUuid()
+                : UUID.nameUUIDFromBytes(("live_voice_translate:test_speaker:" + MODE).getBytes());
             AudioChannel channel;
             if ("entity".equals(MODE)) {
                 EntityAudioChannel entityChannel = api.createEntityAudioChannel(channelId, player);
@@ -72,8 +79,8 @@ public final class TestSpeaker {
             }
             channel.setFilter(p -> p.getUuid().equals(player.getUuid()));
             AudioPlayer audioPlayer = api.createAudioPlayer(channel, api.createEncoder(), audio);
-            LiveVoiceTranslate.LOGGER.info("[TestSpeaker] playing {} s ({} channel) to {}",
-                String.format(java.util.Locale.ROOT, "%.1f", audio.length / 48000.0), MODE, player.getUuid());
+            LiveVoiceTranslate.LOGGER.info("[TestSpeaker] playing {} s ({} channel {}) to {}",
+                String.format(java.util.Locale.ROOT, "%.1f", audio.length / 48000.0), MODE, channelId, player.getUuid());
             audioPlayer.setOnStopped(() -> LiveVoiceTranslate.LOGGER.info("[TestSpeaker] finished"));
             audioPlayer.startPlaying();
         } catch (Exception e) {

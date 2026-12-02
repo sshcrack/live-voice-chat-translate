@@ -10,6 +10,10 @@ public class ForgeEntrypoint {
 
 	public ForgeEntrypoint() {
 		LiveVoiceTranslate.onInitialize();
+		//? if >=1.20.1 {
+		// Speaker consent (server list, command). Without it no speaker is ever translated.
+		ForgeConsent.init();
+		//?}
 	}
 }
  *///?}

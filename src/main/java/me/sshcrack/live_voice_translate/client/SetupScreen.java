@@ -86,17 +86,17 @@ public class SetupScreen extends LayoutScreen {
     private void initWelcome() {
         text("Hear other players in your language.", AQUA);
         gap(2);
-        text("When someone talks in voice chat, their voice is translated by Google Gemini and you hear the "
-            + "translation about 2 seconds later, from where they stand. Their own voice gets quieter meanwhile.", WHITE);
+        text("When a player who agreed to be translated talks in voice chat, their voice is translated by Google "
+            + "Gemini and you hear the translation about 2 seconds later, from where they stand.", WHITE);
         gap(2);
-        text("Only you hear the translation. Other players hear nothing different, and your own voice is never "
-            + "sent anywhere.", WHITE);
+        text("Players who haven't agreed themselves are never translated: you hear them normally and nothing of "
+            + "theirs is sent anywhere. Only you hear the translation.", WHITE);
         gap(6);
         text("You need:", GOLD);
         requirement("Simple Voice Chat", "voicechat");
         requirement("Gemini Live Library", "gemini_live_lib");
         text("  • Simple Voice Chat set up in game (press V once), or it plays no voices", WHITE);
-        text("  • a server (or world) where Simple Voice Chat is connected", WHITE);
+        text("  • a server running this mod too (it asks each player for their own consent)", WHITE);
         text("  • your own Gemini API key from Google AI Studio (setup shows how)", WHITE);
         bottomButtons(
             Component.literal("Skip for now"), (Button.OnPress) b -> skip(),
@@ -113,18 +113,18 @@ public class SetupScreen extends LayoutScreen {
     }
 
     private void initPrivacy() {
-        text(Component.literal("⚠ Privacy: other players' voices are sent to Google")
+        text(Component.literal("⚠ Privacy: voices are sent to Google, only with the speaker's consent")
             .withStyle(ChatFormatting.BOLD), GOLD);
         gap(4);
-        text("While translation is on, the voice chat audio of the players you can hear is sent to Google's "
-            + "Gemini API with your API key so it can be translated. Google's terms apply; on the free tier "
-            + "Google may use the audio to improve its products.", WHITE);
+        text("While translation is on, the voice chat audio of players who opted in themselves (with "
+            + "/voicetranslate consent on the server) is sent to Google's Gemini API with your API key. Google's "
+            + "terms for your key apply; on the free tier Google may use the audio to improve its products.", WHITE);
         gap(2);
-        text("Tell the people you talk to that you translate their voice, and turn translation off if someone "
-            + "objects.", WHITE);
+        text("You can't agree for anyone else. Players who haven't opted in, or withdraw, are never sent; on servers "
+            + "without this mod nobody is translated.", WHITE);
         gap(2);
-        text("No voice audio is sent until you switch translation on at the end of setup. You can switch it off any "
-            + "time: Mods > Live Voice Chat Translate > Config.", GRAY);
+        text("Nothing is sent until you switch translation on at the end of setup. Switch it off any time: "
+            + "Mods > Live Voice Chat Translate > Config.", GRAY);
         gap(6);
         Button[] toggle = new Button[1];
         toggle[0] = rowButton(privacyLabel(), b -> {
@@ -145,7 +145,7 @@ public class SetupScreen extends LayoutScreen {
     }
 
     private Component privacyLabel() {
-        return Component.literal((privacyChecked ? "[✔] " : "[  ] ") + "I understand and will tell other players");
+        return Component.literal((privacyChecked ? "[✔] " : "[  ] ") + "I understand (this is about my own use)");
     }
 
     private void initKey() {
@@ -288,9 +288,9 @@ public class SetupScreen extends LayoutScreen {
         }
         gap(4);
         text("When translation is on:", GOLD);
-        text("  • Another player talks: you hear them quieter, then the translation ~2 s later from where they are.", WHITE);
+        text("  • A player who opted in talks: you hear them quieter, then the translation ~2 s later.", WHITE);
         text("  • Up to " + config.getMaxWebSockets() + " players are translated at once; others sound normal until a slot frees up.", WHITE);
-        text("  • Only you hear it. Their voices go to Google Gemini; let them know.", WHITE);
+        text("  • Players who didn't opt in sound normal and are never sent to Google.", WHITE);
         gap(4);
         text("Change this later: Mods > Live Voice Chat Translate > Config.", GRAY);
         cursorY = height - 52;

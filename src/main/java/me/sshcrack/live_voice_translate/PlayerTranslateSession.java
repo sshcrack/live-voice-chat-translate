@@ -69,13 +69,13 @@ public class PlayerTranslateSession implements TranslateConnection.Listener {
         current.connect();
     }
 
-    /** Feeds 48 kHz voice chat audio, sent on in ~100 ms chunks. Dropped while no connection is ready. */
+    /** Feeds 48 kHz voice chat audio, sent on in ~100 ms chunks. Dropped while no connection is ready or after close. */
     public void feedAudio(short[] pcm48k) {
         lastAudioTimestamp = clock.getAsLong();
         short[] chunk;
         TranslateConnection target;
         synchronized (this) {
-            target = audioTarget();
+            target = closed ? null : audioTarget();
             if (target == null) {
                 pendingAudio = new short[0];
                 return;
@@ -90,8 +90,9 @@ public class PlayerTranslateSession implements TranslateConnection.Listener {
             }
             pendingAudio = new short[0];
             chunk = joined;
+            // Sent under the lock, so nothing goes out once close() (e.g. on withdrawn consent) has returned.
+            target.sendAudio(chunk);
         }
-        target.sendAudio(chunk);
     }
 
     /** Marks the speaker as still talking while their session waits for a free slot. */
@@ -205,6 +206,7 @@ public class PlayerTranslateSession implements TranslateConnection.Listener {
         TranslateConnection a, b;
         synchronized (this) {
             closed = true;
+            pendingAudio = new short[0];
             a = current;
             b = retiring;
             current = null;
@@ -212,6 +214,9 @@ public class PlayerTranslateSession implements TranslateConnection.Listener {
         }
         if (a != null) a.close();
         if (b != null) b.close();
+        while (pollTranslatedFrame() != null) {
+            // drop translated audio that was not played yet
+        }
     }
 
     public UUID getPlayerId() {

@@ -3,12 +3,15 @@
 #
 # Add URLs to WAV or MP3 files. ffmpeg is used to convert to 48kHz mono WAV.
 # You need a GEMINI_API_KEY environment variable set.
+#
+# Only use synthetic speech (e.g. Piper TTS with a CC0 voice such as de_DE-thorsten) or recordings whose
+# speakers agreed to this use. The clips below are disabled until their speakers' consent is confirmed.
 
 # https://example.com/audio_fr.wav
 # https://example.com/speech_de.wav
 # https://example.com/speech_ja.wav
-https://mc.sshcrack.me/voice_examples/cut_french.wav
-https://mc.sshcrack.me/voice_examples/cut_german.wav
-https://mc.sshcrack.me/voice_examples/cut_italian.wav
+#https://mc.sshcrack.me/voice_examples/cut_french.wav
+#https://mc.sshcrack.me/voice_examples/cut_german.wav
+#https://mc.sshcrack.me/voice_examples/cut_italian.wav
 #https://mc.sshcrack.me/voice_examples/cut_japanese.wav
 #https://mc.sshcrack.me/voice_examples/cut_spanish.wav

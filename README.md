@@ -1,7 +1,12 @@
 # Live Voice Chat Translate
 
 Hear other players' Simple Voice Chat voices translated into your language, using the Gemini Live API
-(`gemini-4-live-translate` by default). Client-side: only you hear the translation, nothing changes for others.
+(`gemini-4-live-translate` by default). Only you hear the translation, nothing changes for others.
+
+**Only players who opted in themselves are ever translated.** The server must run this mod too: it records each
+player's own decision (`/voicetranslate consent`) and tells clients who agreed. Everyone else, and everyone on
+servers without the mod or in offline mode, is never sent to Google. See [Speaker consent](#speaker-consent).
+
 Design notes for future server-side and per-player modes (not implemented):
 [docs/translation-modes-design.md](docs/translation-modes-design.md).
 
@@ -25,18 +30,47 @@ and the setup screens exist only for 1.20.1-1.21.1 (Fabric would also need Mod M
 
 ## Using it
 
-1. Install Simple Voice Chat, Gemini Live Library and this mod, start the game.
+1. Install Simple Voice Chat, Gemini Live Library and this mod, start the game. The server needs the same three
+   mods (see [For server owners](#for-server-owners)).
 2. The setup opens on the title screen (Skip lets you finish it later from Mods > Live Voice Chat Translate >
    Config). It explains what happens, asks you to confirm the privacy notice, helps you create and test a
    Gemini API key, and picks the language (your game language by default).
 3. Translation stays **off** until you switch it on at the end of setup or in the settings. Nothing is sent to
    Google before that, except the optional "Test key" check, which sends no audio.
-4. Join a world or server where Simple Voice Chat is connected (finish Simple Voice Chat's own setup with V
-   first). When someone talks, their voice gets quieter and you hear the translation ~2 s later from where they
-   stand. Up to 3 speakers are translated at once (Advanced settings); others sound normal until a slot frees.
+4. Join a server running this mod where Simple Voice Chat is connected (finish Simple Voice Chat's own setup
+   with V first). When a player who opted in talks, their voice gets quieter and you hear the translation ~2 s
+   later from where they stand. Up to 3 speakers are translated at once (Advanced settings); others sound normal
+   until a slot frees. Players who did not opt in always sound normal.
 
-**Privacy:** while translation is on, the voice audio of players you can hear is sent to Google's Gemini API
-with your key. Tell people you translate their voice. Your own voice is never sent.
+**Privacy:** while translation is on, the voice audio of players who personally opted in on that server is sent
+to Google's Gemini API with your key; Google's terms for your key apply (on the free tier Google may use it to
+improve its products). Nobody else's audio is sent, buffered or stored, and your own voice is only translated by
+others if you opt in yourself.
+
+## Speaker consent
+
+- Each player decides for their own voice only, per server: `/voicetranslate consent` shows the notice (what is
+  sent, to whom, scope, how to withdraw) with clickable **[I agree: translate my voice]** and **[No thanks]**.
+  This works from any client, including ones without this mod. With the mod, Config > "My voice" opens it too.
+- `/voicetranslate consent withdraw` stops it at once: the server sends the new list to everyone immediately,
+  listeners close that speaker's Gemini session and drop their unsent and untranslated audio. Audio already sent
+  can't be recalled. `/voicetranslate consent status` shows the current choice.
+- The notice is versioned (currently v1). If its text changes, earlier consents stop counting until the player
+  agrees again. Nobody can agree for anyone else: the commands only act on the player running them, and the
+  listener's own privacy checkbox only covers their own use.
+- Fail closed: no list from the server (server without the mod, or a different protocol or notice version),
+  offline-mode servers (identities not verified), leaving a server, or an unreadable consent file all mean
+  nobody is translated. A speaker's audio is checked against the list before it is buffered or sent.
+- Trust: the server is the authority on who is who (Mojang-authenticated in online mode) and on who agreed.
+  This protects players from honest listeners and servers; it can't stop a modified client or a malicious server,
+  which can already record voice chat without this mod.
+
+## For server owners
+
+Install Simple Voice Chat, Gemini Live Library and this mod on the server (online mode). The server makes no
+Gemini calls and needs no API key. It stores only each player's own decision (UUID, accepted/declined, notice
+version, time) in `<world>/live_voice_translate_consent.properties`. Players who haven't decided get one chat line
+on join pointing to the notice. Behind a proxy that runs backends in offline mode, consent is unavailable.
 
 Status and errors (bad key, quota, network, unsupported language) show in the settings screen and in chat.
 After a key, model or language error, translation pauses until you change the setting.
@@ -75,7 +109,10 @@ repeatSameLanguage=true
   `LIVE_TRANSLATE_SMOKE_OUT=<dir>`, `LIVE_TRANSLATE_SMOKE_RESUMPTION=true`.
 - In-game test without a second player: start the client with `-Dlive_voice_translate.testSpeaker=<48 kHz mono
   wav>` (or env `LIVE_VOICE_TRANSLATE_TEST_SPEAKER`); the integrated server plays it to you ~5 s after voice chat
-  connects, like another player talking. `scripts/test-translate.sh` sets this up for the dev client.
+  connects, like another player talking. It is never translated unless you add
+  `-Dlive_voice_translate.testSpeaker.as=self` (sent under your own player id) and opt in yourself with
+  `/voicetranslate consent accept 1`. Use only synthetic speech or recordings of people who agreed.
+  `scripts/test-translate.sh` sets this up for the dev client.
 
 ---
 

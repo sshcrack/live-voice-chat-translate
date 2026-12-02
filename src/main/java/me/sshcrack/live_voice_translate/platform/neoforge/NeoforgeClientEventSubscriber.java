@@ -14,6 +14,7 @@ public class NeoforgeClientEventSubscriber {
 	public static void onClientSetup(final FMLClientSetupEvent event) {
 		LiveVoiceTranslate.onInitializeClient();
 		//? if <=1.21.1 {
+		NeoforgeConsent.initClient();
 		// "Config" button in the mod list opens setup / settings.
 		net.neoforged.fml.ModList.get().getModContainerById(LiveVoiceTranslate.MOD_ID).ifPresent(container ->
 			container.registerExtensionPoint(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class,

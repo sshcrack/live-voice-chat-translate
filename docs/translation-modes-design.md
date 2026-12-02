@@ -108,9 +108,19 @@ Controls to build:
 
 ## Client mode (shipped in 0.1.0)
 
-The released mod is client-only: it translates incoming voices with the player's own key, which covers c on
-any server. It is opt-in (off until the player accepts the privacy notice and switches it on in the setup
-screen) and handles proximity (entity), locational and group (static) voice packets.
+The listener's client translates incoming voices with the player's own key (c). It is opt-in (off until the
+player accepts the privacy notice and switches it on in the setup screen) and handles proximity (entity),
+locational and group (static) voice packets.
+
+Speaker consent gate (release blocker, implemented): the client can't know on its own whether a speaker agreed,
+so the server side of the same mod is required. Each player opts in for their own voice with
+`/voicetranslate consent accept <notice version>` (clickable from the notice, works from vanilla clients); the
+server stores the decision per world (`ConsentStore`) and sends the list of consenting UUIDs to clients over an
+optional custom payload (`consent_list`, protocol 1, notice v1). `TranslationManager` checks
+`SpeakerConsent.allows(senderId)` before touching a frame; no list, an unknown protocol/notice version, an
+offline-mode server or leaving the server means nobody. A list without a speaker closes their session at once and
+drops unsent and unplayed audio. Plugin channels (random ids) are never in the list, so they are not translated.
+Only 1.21.1-neoforge and 1.20.1-forge have the server side; other targets translate nobody.
 
 - Each speaker's original audio is ducked (default 25%) and the translation plays through a client audio
   channel of the same kind, fed by a 20 ms timer, so the tail plays after the speaker stops.

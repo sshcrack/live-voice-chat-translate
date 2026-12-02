@@ -5,6 +5,8 @@ package me.sshcrack.live_voice_translate.client;
 import me.sshcrack.live_voice_translate.Languages;
 import me.sshcrack.live_voice_translate.ModConfig;
 import me.sshcrack.live_voice_translate.TranslationManager;
+import me.sshcrack.live_voice_translate.consent.ConsentNotice;
+import me.sshcrack.live_voice_translate.consent.SpeakerConsent;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -37,10 +39,34 @@ public class SettingsScreen extends LayoutScreen {
         String keyText = config.hasApiKey() ? ModConfig.mask(config.getApiKey()) : "not set";
         rowButton(Component.literal("API key: " + keyText + "  (change / test)"),
             b -> minecraft.setScreen(new SetupScreen(this, SetupScreen.Page.KEY)), null);
+        myVoiceButton();
         rowButton(Component.literal("Advanced settings..."), b -> minecraft.setScreen(new AdvancedScreen(this)), null);
         rowButton(Component.literal("Run setup again"), b -> minecraft.setScreen(new SetupScreen(this, SetupScreen.Page.WELCOME)),
             "Shows the explanation and privacy notice again.");
         bottomButtons(Component.literal("Done"), (Button.OnPress) b -> onClose());
+    }
+
+    /** The player's own consent for their own voice; decided on the server with /voicetranslate consent. */
+    private void myVoiceButton() {
+        SpeakerConsent.Snapshot snapshot = SpeakerConsent.get().snapshot();
+        if (minecraft.player == null || snapshot.support != SpeakerConsent.Support.SUPPORTED) {
+            Button b = rowButton(Component.literal("My voice: decide on a server with this mod"), x -> { },
+                "Whether other players may translate your voice. You decide on each server with "
+                    + ConsentNotice.noticeCommand() + ".");
+            b.active = false;
+            return;
+        }
+        if (SpeakerConsent.get().allows(minecraft.player.getUUID())) {
+            rowButton(Component.literal("My voice: others may translate it (withdraw)"), b -> {
+                minecraft.player.connection.sendCommand(ConsentNotice.withdrawCommand().substring(1));
+                onClose();
+            }, "Stops translation of your voice on this server right away.");
+        } else {
+            rowButton(Component.literal("My voice: not translated (read notice / opt in)"), b -> {
+                minecraft.player.connection.sendCommand(ConsentNotice.noticeCommand().substring(1));
+                onClose();
+            }, "Shows the server's notice in chat, where you can agree for your own voice.");
+        }
     }
 
     private Component toggleLabel() {
@@ -79,9 +105,20 @@ public class SettingsScreen extends LayoutScreen {
                 color = GOLD;
                 line = "On, waiting for voice chat: join a world or server where Simple Voice Chat is connected.";
                 break;
+            case NO_CONSENT_SUPPORT:
+                color = GOLD;
+                line = status.consentSupport == SpeakerConsent.Support.UNVERIFIED_IDENTITIES
+                    ? "On, but this offline-mode server can't verify speakers: nobody is translated."
+                    : status.consentSupport == SpeakerConsent.Support.INCOMPATIBLE
+                    ? "On, but the server's mod version differs: nobody is translated."
+                    : "On, but this server doesn't run the mod, so nobody can opt in: nobody is translated.";
+                break;
             case READY:
-                color = GREEN;
-                line = "On and ready: waiting for someone to talk.";
+                color = status.consentingSpeakers == 0 ? GOLD : GREEN;
+                line = status.consentingSpeakers == 0
+                    ? "On, but nobody on this server has opted in to translation yet."
+                    : "On and ready: " + status.consentingSpeakers + " player" + (status.consentingSpeakers == 1 ? "" : "s")
+                    + " on this server opted in to translation.";
                 break;
             case TRANSLATING:
                 color = GREEN;

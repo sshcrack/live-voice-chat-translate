@@ -6,6 +6,7 @@ import de.maxhenkel.voicechat.api.audiochannel.ClientAudioChannel;
 import de.maxhenkel.voicechat.api.audiochannel.ClientEntityAudioChannel;
 import de.maxhenkel.voicechat.api.audiochannel.ClientLocationalAudioChannel;
 import de.maxhenkel.voicechat.api.events.ClientReceiveSoundEvent;
+import me.sshcrack.live_voice_translate.consent.SpeakerConsent;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -27,6 +28,11 @@ import java.util.function.Consumer;
  * One Gemini session per speaker, at most {@link ModConfig#getMaxWebSockets()} at once; extra speakers wait,
  * nearest first. Sessions close after five seconds of silence. Translation only runs while
  * {@link ModConfig#isActive()}.
+ * <p>
+ * Speaker consent gate: a speaker's audio is only ever touched (buffered, resampled or sent) if the server says that
+ * speaker personally opted in ({@link SpeakerConsent}). Everyone else, and everyone on servers without a valid
+ * consent list, is played unchanged and never sent. When a speaker's consent goes away their session is closed at
+ * once and its unsent and untranslated audio is dropped.
  */
 public class TranslationManager {
 
@@ -40,6 +46,8 @@ public class TranslationManager {
         OFF,
         /** Switched on, but not connected to a voice chat server. */
         NO_VOICE_CHAT,
+        /** Connected, but the server has no valid speaker consent list: nobody is translated. */
+        NO_CONSENT_SUPPORT,
         /** Ready: waiting for someone to talk. */
         READY,
         /** At least one translation session is open. */
@@ -56,14 +64,21 @@ public class TranslationManager {
         public final GeminiError error;
         public final long errorAt;
         public final long translatedFrames;
+        /** Why nobody can be translated, or SUPPORTED. */
+        public final SpeakerConsent.Support consentSupport;
+        /** Speakers on this server who opted in. */
+        public final int consentingSpeakers;
 
-        Status(State state, int activeSessions, int waitingSpeakers, GeminiError error, long errorAt, long translatedFrames) {
+        Status(State state, int activeSessions, int waitingSpeakers, GeminiError error, long errorAt, long translatedFrames,
+               SpeakerConsent.Snapshot consent) {
             this.state = state;
             this.activeSessions = activeSessions;
             this.waitingSpeakers = waitingSpeakers;
             this.error = error;
             this.errorAt = errorAt;
             this.translatedFrames = translatedFrames;
+            this.consentSupport = consent.support;
+            this.consentingSpeakers = consent.allowed.size();
         }
     }
 
@@ -86,12 +101,22 @@ public class TranslationManager {
     /** Ids of our own playback channels, so translated audio is never translated again. */
     private final java.util.Set<UUID> ownChannels = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final Map<UUID, Speaker> speakers = new HashMap<>();
+    private final SpeakerConsent consent;
+    /** Speakers already logged as not translated (no consent), so the log isn't flooded; reset on every change. */
+    private final java.util.Set<UUID> loggedRefusals = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "LiveVoiceTranslate-Playback");
         t.setDaemon(true);
         return t;
     });
 
+    /** Creates a speaker's session (replaced in tests so nothing connects to Gemini). */
+    interface SessionFactory {
+        PlayerTranslateSession create(UUID speaker, Settings settings);
+    }
+
+    volatile SessionFactory sessionFactory = (speaker, s) ->
+        new PlayerTranslateSession(speaker, s.apiKey, s.model, s.targetLanguage, s.echo);
     private volatile VoicechatClientApi api;
     private volatile boolean voiceChatConnected;
     private volatile Settings settings = Settings.off();
@@ -129,6 +154,12 @@ public class TranslationManager {
     }
 
     private TranslationManager() {
+        this(SpeakerConsent.get());
+    }
+
+    TranslationManager(SpeakerConsent consent) {
+        this.consent = consent;
+        consent.addListener(snapshot -> onConsentChanged());
         scheduler.scheduleAtFixedRate(this::safePump, 20, 20, TimeUnit.MILLISECONDS);
         scheduler.scheduleAtFixedRate(this::safeIdleCheck, 1, 1, TimeUnit.SECONDS);
     }
@@ -169,16 +200,24 @@ public class TranslationManager {
     public short[] onIncomingAudio(ClientReceiveSoundEvent event) {
         Settings s = settings;
         if (!s.active) return null;
+        UUID id = event.getId();
+        if (ownChannels.contains(id)) return null; // our own translation playback
+        if (!consent.allows(id)) {
+            // No verified opt-in by this speaker: never buffer or send their audio, and stop anything running.
+            if (dropSpeaker(id) || loggedRefusals.add(id)) {
+                LiveVoiceTranslate.LOGGER.info("[Consent] Not translating {}: no opt-in from this speaker on this server", id);
+            }
+            return null;
+        }
         short[] raw = event.getRawAudio();
         if (raw == null || raw.length == 0) return null;
         if (System.currentTimeMillis() < blockedUntil) return null;
 
-        UUID id = event.getId();
-        if (ownChannels.contains(id)) return null;
         Speaker speaker;
         synchronized (lock) {
             speaker = speakers.get(id);
             if (speaker == null) {
+                if (!consent.allows(id)) return null; // consent changed since the check above
                 speaker = startSpeaker(id, s, event);
                 if (speaker == null) return null;
             }
@@ -198,6 +237,35 @@ public class TranslationManager {
         return duck(raw, s.originalVolume);
     }
 
+    /** Closes sessions of speakers whose consent is gone and drops their pending audio. */
+    void onConsentChanged() {
+        loggedRefusals.clear();
+        List<UUID> ids;
+        synchronized (lock) {
+            ids = new ArrayList<>(speakers.keySet());
+        }
+        for (UUID id : ids) {
+            if (!consent.allows(id) && dropSpeaker(id)) {
+                LiveVoiceTranslate.LOGGER.info("[Consent] Stopped translating {}: consent withdrawn or no longer valid", id);
+            }
+        }
+    }
+
+    /** Removes a speaker: closes their session and clears unsent and unplayed audio. Returns whether one existed. */
+    private boolean dropSpeaker(UUID id) {
+        Speaker speaker;
+        synchronized (lock) {
+            speaker = speakers.remove(id);
+            if (speaker == null) return false;
+            speaker.frames.clear();
+            speaker.carry = new short[0];
+            if (speaker.channel != null) ownChannels.remove(speaker.channel.getId());
+            promoteWaiting();
+        }
+        speaker.session.close();
+        return true;
+    }
+
     static short[] duck(short[] raw, float volume) {
         if (volume >= 1f) return null;
         short[] out = new short[raw.length];
@@ -208,7 +276,7 @@ public class TranslationManager {
     private Speaker startSpeaker(UUID id, Settings s, ClientReceiveSoundEvent event) {
         VoicechatClientApi api = this.api;
         if (api == null) return null;
-        PlayerTranslateSession session = new PlayerTranslateSession(id, s.apiKey, s.model, s.targetLanguage, s.echo);
+        PlayerTranslateSession session = sessionFactory.create(id, s);
         session.setErrorListener(error -> onSessionError(id, error));
         Speaker speaker = new Speaker(id, session);
         speaker.channel = createChannel(api, event);
@@ -386,6 +454,7 @@ public class TranslationManager {
 
     public Status status() {
         Settings s = settings;
+        SpeakerConsent.Snapshot consentSnapshot = consent.snapshot();
         int active = 0, waiting = 0;
         synchronized (lock) {
             for (Speaker speaker : speakers.values()) {
@@ -397,9 +466,10 @@ public class TranslationManager {
         if (!s.active) state = State.OFF;
         else if (lastError != null && System.currentTimeMillis() < blockedUntil) state = State.ERROR;
         else if (!voiceChatConnected) state = State.NO_VOICE_CHAT;
+        else if (consentSnapshot.support != SpeakerConsent.Support.SUPPORTED) state = State.NO_CONSENT_SUPPORT;
         else if (active > 0) state = State.TRANSLATING;
         else state = State.READY;
-        return new Status(state, active, waiting, lastError, lastErrorAt, translatedFrames);
+        return new Status(state, active, waiting, lastError, lastErrorAt, translatedFrames, consentSnapshot);
     }
 
     public boolean isVoiceChatConnected() {
