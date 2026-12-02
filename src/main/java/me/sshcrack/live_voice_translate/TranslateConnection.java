@@ -27,6 +27,10 @@ public interface TranslateConnection {
         void onGoAway(TranslateConnection connection, String timeLeft);
 
         void onClosed(TranslateConnection connection, int code, String reason, boolean remote);
+
+        /** A socket-level error; a close usually follows. */
+        default void onError(TranslateConnection connection, Exception error) {
+        }
     }
 
     interface Factory {

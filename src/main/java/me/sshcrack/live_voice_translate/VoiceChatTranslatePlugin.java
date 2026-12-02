@@ -1,16 +1,10 @@
 package me.sshcrack.live_voice_translate;
 
-import de.maxhenkel.voicechat.api.Position;
 import de.maxhenkel.voicechat.api.VoicechatPlugin;
 import de.maxhenkel.voicechat.api.events.ClientReceiveSoundEvent;
+import de.maxhenkel.voicechat.api.events.ClientVoicechatConnectionEvent;
 import de.maxhenkel.voicechat.api.events.EventRegistration;
-
-import java.util.UUID;
-
-//? if devtools {
-/*import de.maxhenkel.voicechat.api.events.ClientVoicechatConnectionEvent;
-import me.sshcrack.live_voice_translate.devtools.DevTranslateRunner;
-*///?}
+import de.maxhenkel.voicechat.api.events.PlayerConnectedEvent;
 
 //? if neoforge || forge {
 /*import de.maxhenkel.voicechat.api.ForgeVoicechatPlugin;
@@ -28,50 +22,33 @@ public class VoiceChatTranslatePlugin implements VoicechatPlugin {
 
     @Override
     public void registerEvents(EventRegistration registration) {
-        registration.registerEvent(ClientReceiveSoundEvent.StaticSound.class, this::handleIncomingSound);
+        // Proximity voice arrives as EntitySound, groups as StaticSound, plugin audio as LocationalSound.
+        registration.registerEvent(ClientReceiveSoundEvent.EntitySound.class, this::handleIncomingSound);
         registration.registerEvent(ClientReceiveSoundEvent.LocationalSound.class, this::handleIncomingSound);
-        //? if devtools {
-        /*registration.registerEvent(ClientVoicechatConnectionEvent.class, event -> {
+        registration.registerEvent(ClientReceiveSoundEvent.StaticSound.class, this::handleIncomingSound);
+        registration.registerEvent(ClientVoicechatConnectionEvent.class, event -> {
             if (event.isConnected()) {
-                DevTranslateRunner.get().onVoicechatConnected(event.getVoicechat());
+                LiveVoiceTranslate.LOGGER.info("Voice chat connected");
+                TranslationManager.get().onVoiceChatConnected(event.getVoicechat());
             } else {
-                DevTranslateRunner.get().onVoicechatDisconnected();
+                LiveVoiceTranslate.LOGGER.info("Voice chat disconnected");
+                TranslationManager.get().onVoiceChatDisconnected();
             }
         });
-        *///?}
+        if (TestSpeaker.enabled()) {
+            LiveVoiceTranslate.LOGGER.warn("[TestSpeaker] enabled: the server will play a test recording to players");
+            registration.registerEvent(PlayerConnectedEvent.class,
+                event -> TestSpeaker.onPlayerConnected(event.getVoicechat(), event.getConnection()));
+        }
     }
 
     private void handleIncomingSound(ClientReceiveSoundEvent event) {
-        if (!ModConfig.get().isEnabled()) return;
-
-        TranslationManager tm = TranslationManager.get();
-        if (tm == null) return;
-
-        UUID senderId = event.getId();
-        short[] rawAudio = event.getRawAudio();
-
-        if (rawAudio.length == 0) {
-            tm.onPlayerSilence(senderId);
-            return;
-        }
-
-        double[] position = null;
-        if (event instanceof ClientReceiveSoundEvent.LocationalSound loc) {
-            Position p = loc.getPosition();
-            position = new double[]{p.getX(), p.getY(), p.getZ()};
-        }
-
-        tm.feedAudio(senderId, rawAudio, position);
-
-        short[] translated = tm.getTranslatedAudio(senderId);
-        if (translated != null) {
-            float volume = ModConfig.get().getOriginalAudioVolume();
-            if (volume > 0f) {
-                short[] mixed = AudioResampler.mixAudio(rawAudio, translated, volume);
-                event.setRawAudio(mixed);
-            } else {
-                event.setRawAudio(translated);
-            }
+        try {
+            short[] replacement = TranslationManager.get().onIncomingAudio(event);
+            if (replacement != null) event.setRawAudio(replacement);
+        } catch (RuntimeException e) {
+            // Never break voice chat playback because of a translation problem.
+            LiveVoiceTranslate.LOGGER.warn("Translation hook failed: {}", e.toString());
         }
     }
 }

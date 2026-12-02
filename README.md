@@ -1,8 +1,9 @@
 # Live Voice Chat Translate
 
-Real-time translation of Simple Voice Chat audio with the Gemini Live API (`gemini-4-live-translate` by default).
-Requires the [Gemini Live Library](https://github.com/sshcrack/gemini-live-library) mod (`gemini_live_lib`).
-Design for server-side and per-player modes: [docs/translation-modes-design.md](docs/translation-modes-design.md).
+Hear other players' Simple Voice Chat voices translated into your language, using the Gemini Live API
+(`gemini-4-live-translate` by default). Client-side: only you hear the translation, nothing changes for others.
+Design notes for future server-side and per-player modes (not implemented):
+[docs/translation-modes-design.md](docs/translation-modes-design.md).
 
 ## License
 
@@ -10,17 +11,56 @@ All Rights Reserved, see [LICENSE](LICENSE). Portions derived from
 [stonecutter-mod-template](https://github.com/rotgruengelb/stonecutter-mod-template) stay under the MIT License;
 see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
+## Supported versions (0.1.0)
+
+Only these combinations are tested and released:
+
+| Minecraft | Loader | Simple Voice Chat | Gemini Live Library |
+|---|---|---|---|
+| 1.21.1 | NeoForge 21.1.x (tested 21.1.233) | 1.21.1-2.6.x (tested 2.6.18) | 2.5.0 |
+| 1.20.1 | Forge 47.x (tested 47.4.20) | 1.20.1-2.6.x (tested 2.6.18) | 2.5.0 |
+
+The other Stonecutter targets compile, but are not released: Gemini Live Library is only built for these two,
+and the setup screens exist only for 1.20.1-1.21.1 (Fabric would also need Mod Menu for the settings entry).
+
+## Using it
+
+1. Install Simple Voice Chat, Gemini Live Library and this mod, start the game.
+2. The setup opens on the title screen (Skip lets you finish it later from Mods > Live Voice Chat Translate >
+   Config). It explains what happens, asks you to confirm the privacy notice, helps you create and test a
+   Gemini API key, and picks the language (your game language by default).
+3. Translation stays **off** until you switch it on at the end of setup or in the settings. Nothing is sent to
+   Google before that, except the optional "Test key" check, which sends no audio.
+4. Join a world or server where Simple Voice Chat is connected (finish Simple Voice Chat's own setup with V
+   first). When someone talks, their voice gets quieter and you hear the translation ~2 s later from where they
+   stand. Up to 3 speakers are translated at once (Advanced settings); others sound normal until a slot frees.
+
+**Privacy:** while translation is on, the voice audio of players you can hear is sent to Google's Gemini API
+with your key. Tell people you translate their voice. Your own voice is never sent.
+
+Status and errors (bad key, quota, network, unsupported language) show in the settings screen and in chat.
+After a key, model or language error, translation pauses until you change the setting.
+
 ## Config
 
-`config/live_voice_translate.properties` (the `GEMINI_API_KEY` env var overrides `apiKey`):
+Settings are edited in game. They are stored in `config/live_voice_translate.properties` (owner-only file
+permissions where supported). The `GEMINI_API_KEY` environment variable overrides the stored key.
 
 ```properties
+# off until switched on in game
+enabled=false
+privacyAccepted=false
 apiKey=
-# gemini-4-live-translate (default) or gemini-3.5-live-translate-preview; "4" and "3.5" also work
+# or gemini-3.5-live-translate-preview
 model=gemini-4-live-translate
-targetLanguage=en
+# empty: follow the game language; otherwise a BCP-47 code such as de or pt-BR
+targetLanguage=
+# 1-3 speakers translated at once
 maxWebSockets=3
-originalAudioVolume=0.15
+# original voice volume while translating, 0-1
+originalAudioVolume=0.25
+# also repeat speech that is already in your language
+repeatSameLanguage=true
 ```
 
 ## Development
@@ -29,10 +69,13 @@ originalAudioVolume=0.15
   the 1.20.1-forge jar (it is plain Java) and declare `gemini_live_lib` as a required mod.
 - To build against an unreleased library version, point `GEMINI_LIVE_LIBRARY_DIR` at a checkout
   (default `../gemini-live-library`); Gradle includes it as a composite build.
-- Unit tests: `./gradlew :1.21.1-fabric:test`. Live smoke test (opt-in, real API calls):
+- Unit tests: `./gradlew :1.21.1-neoforge:test :1.20.1-forge:test`. Live smoke test (opt-in, real API calls):
   `LIVE_TRANSLATE_SMOKE_KEY_FILE=<file with geminiApiKey: "...">  LIVE_TRANSLATE_SMOKE_WAV=<48 kHz mono speech.wav>
-  ./gradlew :1.21.1-fabric:test --tests '*LiveTranslateSmokeTest*'`; optional `LIVE_TRANSLATE_SMOKE_MODEL=3.5`,
+  ./gradlew :1.21.1-neoforge:test --tests '*LiveTranslateSmokeTest*'`; optional `LIVE_TRANSLATE_SMOKE_MODEL=3.5`,
   `LIVE_TRANSLATE_SMOKE_OUT=<dir>`, `LIVE_TRANSLATE_SMOKE_RESUMPTION=true`.
+- In-game test without a second player: start the client with `-Dlive_voice_translate.testSpeaker=<48 kHz mono
+  wav>` (or env `LIVE_VOICE_TRANSLATE_TEST_SPEAKER`); the integrated server plays it to you ~5 s after voice chat
+  connects, like another player talking. `scripts/test-translate.sh` sets this up for the dev client.
 
 ---
 

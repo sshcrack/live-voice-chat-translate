@@ -29,16 +29,10 @@ public class LiveVoiceTranslate {
 		//? if devtools {
 		/*LOGGER.warn("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
 		LOGGER.warn("!!!               DEVTOOLS MODE ENABLED                !!!");
-		LOGGER.warn("!!!    Test audio files will play around you in-game    !!!");
+		LOGGER.warn("!!!   autoQuit / testSpeaker system properties honored  !!!");
 		LOGGER.warn("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
 		me.sshcrack.live_voice_translate.devtools.DevAutoQuit.init();
 		*///?}
-		ModConfig config = ModConfig.load();
-		if (config.isEnabled()) {
-			TranslationManager.initialize(config.getApiKey(), config.getModel(), config.getTargetLanguage(), config.getMaxWebSockets());
-			LOGGER.info("Translation enabled, model: {}, target language: {}", config.getModel(), config.getTargetLanguage());
-		} else {
-			LOGGER.warn("Translation disabled (no valid API key configured)");
-		}
+		me.sshcrack.live_voice_translate.client.ClientUi.init();
 	}
 }

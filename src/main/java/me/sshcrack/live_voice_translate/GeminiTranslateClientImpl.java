@@ -20,14 +20,20 @@ public class GeminiTranslateClientImpl extends GeminiLiveTranslateClient impleme
      */
     public GeminiTranslateClientImpl(String label, String apiKey, String model, String targetLanguage,
                                      boolean transcripts, TranslateConnection.Listener listener) {
-        super(apiKey, model, targetLanguage, true, null);
+        this(label, apiKey, model, targetLanguage, true, transcripts, listener);
+    }
+
+    /** @param echoTargetLanguage repeat speech that is already in the target language */
+    public GeminiTranslateClientImpl(String label, String apiKey, String model, String targetLanguage, boolean echoTargetLanguage,
+                                     boolean transcripts, TranslateConnection.Listener listener) {
+        super(apiKey, model, targetLanguage, echoTargetLanguage, null);
         this.label = label;
         this.listener = listener;
         this.transcripts = transcripts;
     }
 
-    public static TranslateConnection.Factory factory(String label, String apiKey, String model, String targetLanguage) {
-        return listener -> new GeminiTranslateClientImpl(label, apiKey, model, targetLanguage, false, listener);
+    public static TranslateConnection.Factory factory(String label, String apiKey, String model, String targetLanguage, boolean echoTargetLanguage) {
+        return listener -> new GeminiTranslateClientImpl(label, apiKey, model, targetLanguage, echoTargetLanguage, false, listener);
     }
 
     @Override
@@ -60,7 +66,8 @@ public class GeminiTranslateClientImpl extends GeminiLiveTranslateClient impleme
 
     @Override
     public void onClose(int code, String reason, boolean remote) {
-        LiveVoiceTranslate.LOGGER.info("[WS] {} closed (code={}, reason='{}', remote={})", label, code, reason, remote);
+        LiveVoiceTranslate.LOGGER.info("[WS] {} closed (code={}, reason='{}', remote={})", label, code,
+            reason == null ? "" : GeminiError.scrub(reason), remote);
         super.onClose(code, reason, remote);
         listener.onClosed(this, code, reason, remote);
     }
@@ -95,6 +102,8 @@ public class GeminiTranslateClientImpl extends GeminiLiveTranslateClient impleme
 
     @Override
     public void onError(Exception ex) {
-        LiveVoiceTranslate.LOGGER.error("[WS] {} error", label, ex);
+        // Exception text only: no stack, URL or request data, so the key never reaches the log.
+        LiveVoiceTranslate.LOGGER.warn("[WS] {} error: {}", label, GeminiError.scrub(String.valueOf(ex)));
+        listener.onError(this, ex);
     }
 }

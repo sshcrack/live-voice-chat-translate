@@ -3,6 +3,7 @@ package me.sshcrack.live_voice_translate;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
 /**
@@ -16,6 +17,11 @@ import java.util.function.LongSupplier;
 public class PlayerTranslateSession implements TranslateConnection.Listener {
 
     static final long IDLE_TIMEOUT_MS = 5000;
+    /**
+     * Gemini keeps streaming (silent) output while a connection is open, so playback never fully drains;
+     * after this long without input the session closes anyway. Translation lags ~2-4 s, so the tail has played.
+     */
+    static final long IDLE_HARD_TIMEOUT_MS = 8000;
     /** The Live API docs recommend ~100 ms input chunks; voice chat delivers 20 ms frames. */
     static final int SEND_CHUNK_SAMPLES_16K = 1600;
     private static final int MAX_QUEUED_FRAMES = 100;
@@ -23,6 +29,7 @@ public class PlayerTranslateSession implements TranslateConnection.Listener {
     private final UUID playerId;
     private final TranslateConnection.Factory connectionFactory;
     private final LongSupplier clock;
+    private volatile Consumer<GeminiError> errorListener = e -> { };
     private final ConcurrentLinkedQueue<short[]> translatedFrames = new ConcurrentLinkedQueue<>();
     private final AtomicInteger queuedFrameCount = new AtomicInteger();
     private volatile long lastAudioTimestamp;
@@ -34,10 +41,17 @@ public class PlayerTranslateSession implements TranslateConnection.Listener {
     private TranslateConnection retiring;
     private boolean connectStarted;
     private boolean closed;
+    /** The current connection closed without a replacement; the session can't translate any more. */
+    private boolean failed;
 
-    public PlayerTranslateSession(UUID playerId, String apiKey, String model, String targetLanguage) {
-        this(playerId, GeminiTranslateClientImpl.factory("session " + playerId, apiKey, model, targetLanguage),
+    public PlayerTranslateSession(UUID playerId, String apiKey, String model, String targetLanguage, boolean echoTargetLanguage) {
+        this(playerId, GeminiTranslateClientImpl.factory("session " + playerId, apiKey, model, targetLanguage, echoTargetLanguage),
             System::currentTimeMillis);
+    }
+
+    /** Called (on a socket thread) when the current connection fails or is closed by the server with an error. */
+    public void setErrorListener(Consumer<GeminiError> errorListener) {
+        this.errorListener = errorListener;
     }
 
     PlayerTranslateSession(UUID playerId, TranslateConnection.Factory connectionFactory, LongSupplier clock) {
@@ -80,6 +94,11 @@ public class PlayerTranslateSession implements TranslateConnection.Listener {
         target.sendAudio(chunk);
     }
 
+    /** Marks the speaker as still talking while their session waits for a free slot. */
+    public void touch() {
+        lastAudioTimestamp = clock.getAsLong();
+    }
+
     private synchronized TranslateConnection audioTarget() {
         if (current != null && current.isReady()) return current;
         if (retiring != null && retiring.isReady()) return retiring;
@@ -116,10 +135,33 @@ public class PlayerTranslateSession implements TranslateConnection.Listener {
     }
 
     @Override
-    public synchronized void onClosed(TranslateConnection connection, int code, String reason, boolean remote) {
-        if (connection == retiring) retiring = null;
+    public void onClosed(TranslateConnection connection, int code, String reason, boolean remote) {
+        boolean wasCurrent;
+        synchronized (this) {
+            if (connection == retiring) retiring = null;
+            wasCurrent = connection == current && !closed;
+            if (wasCurrent) failed = true;
+        }
         // If the current connection drops, the session stops being connected; the manager closes it once idle
         // and opens a new one when the speaker talks again.
+        if (wasCurrent) {
+            GeminiError error = GeminiError.fromClose(code, reason, remote);
+            if (error != null) errorListener.accept(error);
+        }
+    }
+
+    @Override
+    public void onError(TranslateConnection connection, Exception error) {
+        boolean wasCurrent;
+        synchronized (this) {
+            wasCurrent = connection == current && !closed;
+        }
+        if (wasCurrent) errorListener.accept(GeminiError.fromException(error));
+    }
+
+    /** True once a connection was started and none can take audio, i.e. the session failed or ended. */
+    public synchronized boolean isDead() {
+        return closed || failed;
     }
 
     @Override
@@ -146,6 +188,12 @@ public class PlayerTranslateSession implements TranslateConnection.Listener {
 
     public boolean isIdle() {
         return (clock.getAsLong() - lastAudioTimestamp) > IDLE_TIMEOUT_MS;
+    }
+
+    /** Whether the session can be closed: idle and its playback finished, or idle for a long time. */
+    public boolean canClose(boolean playbackDrained) {
+        long idle = clock.getAsLong() - lastAudioTimestamp;
+        return idle > IDLE_HARD_TIMEOUT_MS || (idle > IDLE_TIMEOUT_MS && playbackDrained);
     }
 
     /** True while some connection can take audio, including during a goAway handover. */

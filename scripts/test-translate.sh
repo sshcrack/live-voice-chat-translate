@@ -34,18 +34,13 @@ echo " Live Voice Chat Translate - Test"
 echo "=================================="
 
 # ── Parse arguments ──────────────────────────────────────
-CONCURRENT=1
 ADD_SOURCE=""
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        -c|--concurrent)
-            CONCURRENT="$2"
-            shift 2
-            ;;
         -*)
             echo -e "${RED}Unknown option: $1${NC}"
-            echo "Usage: $0 [-c N] [url]"
+            echo "Usage: $0 [url-or-file]"
             exit 1
             ;;
         *)
@@ -227,28 +222,25 @@ else
     echo "  Syncing to: $DEVTEST_DIR"
 fi
 
-# ── Sync cached files to active version's run dir ────────
-if [ -d "$CACHE_DEVTEST_DIR" ]; then
-    mkdir -p "$DEVTEST_DIR"
-    cp -r "$CACHE_DEVTEST_DIR"/*.wav "$DEVTEST_DIR/" 2>/dev/null || true
+# ── Pick the recording the test speaker plays ─────────────
+TEST_WAV="$(find "$CACHE_DEVTEST_DIR" -name '*.wav' 2>/dev/null | sort | head -n 1)"
+if [ -z "$TEST_WAV" ]; then
+    echo -e "${RED}No test recording; add one first (see above)${NC}"
+    exit 1
 fi
 
-# ── Launch client with devtools ─────────────────────────
+# ── Launch the dev client ───────────────────────────────
 echo ""
 echo "=================================="
-echo " Launching Minecraft with devtools"
+echo " Launching Minecraft (test speaker)"
 echo "=================================="
 echo ""
-echo "  Audio sources will play around you in-game"
-echo "  Connect to a server with Simple Voice Chat"
+echo "  1. Finish the Live Voice Chat Translate setup (the key comes from GEMINI_API_KEY)"
+echo "     and Simple Voice Chat's own setup (press V)."
+echo "  2. Open a singleplayer world: ~5 s after voice chat connects, the integrated server"
+echo "     plays $(basename "$TEST_WAV") to you as if another player were talking."
 echo ""
 
 cd "$PROJECT_DIR"
-
-export LIVE_VOICE_TRANSLATE_DEVTOOLS_CONCURRENT="$CONCURRENT"
-
-# Run Refresh active project with devtools to set active code
-./gradlew "Refresh active project" -Plive_voice_translate.devtools=true > /dev/null 2>&1
-
-# Run client
-./gradlew runActiveClient -Plive_voice_translate.devtools=true
+export LIVE_VOICE_TRANSLATE_TEST_SPEAKER="$TEST_WAV"
+./gradlew runActiveClient

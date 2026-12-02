@@ -29,7 +29,8 @@ with a different opt-in.
 English speaker share one session. Cost therefore scales with the number of distinct target languages in
 earshot of an active speaker, not with the player count. Per the docs, `echoTargetLanguage: false` makes the
 model stay silent when the speaker already uses the target language, so a session can be shared even
-before the speaker's language is known. Not live-tested yet; the mod currently sends `true`.
+before the speaker's language is known. Not live-tested yet; the client mod sends `true` by default
+("Repeat speech already in my language" in Advanced settings switches it to `false`).
 
 ## Server-only operation (Simple Voice Chat server API)
 
@@ -105,25 +106,29 @@ Controls to build:
 - Audio-only sessions are capped at 15 minutes without context compression. A replacement every ~10 minutes
   also resets that, so compression is not needed.
 
-## Client mode (existing code)
+## Client mode (shipped in 0.1.0)
 
-The current mod is client-only. It translates incoming voices with the player's own key, which covers c on any
-server. It has two limitations:
+The released mod is client-only: it translates incoming voices with the player's own key, which covers c on
+any server. It is opt-in (off until the player accepts the privacy notice and switches it on in the setup
+screen) and handles proximity (entity), locational and group (static) voice packets.
 
-- Translated frames only play while the speaker's own packets keep arriving, because output is pulled in
-  `ClientReceiveSoundEvent`. The translation tail (~1.6 s) is lost when the speaker stops.
-- The session closes on the first silence packet.
+- Each speaker's original audio is ducked (default 25%) and the translation plays through a client audio
+  channel of the same kind, fed by a 20 ms timer, so the tail plays after the speaker stops.
+- A session closes 5 s after the speaker's last packet once its playback has drained, or after 8 s at the
+  latest: Gemini keeps streaming silent output while a connection is open, so playback never drains by itself.
+- Up to 3 speakers at once (nearest first); the rest wait and are heard untranslated.
+- Key, model and language errors pause translation until the setting changes; quota errors back off 60 s,
+  others 10 s. Errors show in chat and in the settings screen.
 
-These would be fixed by a client-side audio channel (`ClientEntityAudioChannel`) fed by a timer.
 b is also possible client-side: `ClientSoundEvent.setRawAudio` can replace outgoing mic audio. If both
 sides have the mod, the client should defer to the server.
 
 ## Already in place (this branch)
 
-- Default model `gemini-4-live-translate`, with 3.5 selectable via `model=` in the config.
-- ~100 ms input chunks.
-- goAway handover.
-- Unit tests, plus an opt-in live smoke test.
+- Default model `gemini-4-live-translate`, with 3.5 selectable in Advanced settings.
+- ~100 ms input chunks, goAway handover.
+- First-run setup, settings and advanced screens (1.20.1-1.21.1), key test, opt-in config.
+- Unit tests, plus an opt-in live smoke test and an in-game test speaker (`-Dlive_voice_translate.testSpeaker`).
 
 ## Suggested build order
 
@@ -131,7 +136,7 @@ sides have the mod, the client should defer to the server.
 2. Session sharing per (speaker, language), plus caps and budget.
 3. b (`translateMe`).
 4. Duck mixing.
-5. Client-mode fixes.
+5. More client-mode targets (Fabric with Mod Menu, newer Minecraft versions once the library is built for them).
 
 ## Open questions for the user
 

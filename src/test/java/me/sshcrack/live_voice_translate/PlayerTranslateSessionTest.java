@@ -124,6 +124,16 @@ class PlayerTranslateSessionTest {
     }
 
     @Test
+    void closesWhenDrainedOrAfterHardTimeout() {
+        session.connect();
+        now.addAndGet(PlayerTranslateSession.IDLE_TIMEOUT_MS + 1);
+        assertTrue(session.canClose(true));
+        assertFalse(session.canClose(false), "still playing the translation tail");
+        now.set(1_000 + PlayerTranslateSession.IDLE_HARD_TIMEOUT_MS + 1);
+        assertTrue(session.canClose(false), "Gemini's endless silent output must not keep it open");
+    }
+
+    @Test
     void translatedAudioIsResampledTo48k() {
         session.onTranslatedAudio(null, new short[2400], 24000);
         short[] frame = session.pollTranslatedFrame();

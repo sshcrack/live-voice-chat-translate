@@ -204,6 +204,24 @@ class LiveTranslateSmokeTest {
         Files.write(path, all);
     }
 
+    /** The in-game "Test key" path, against the real API: a good key passes, a made-up one is reported as invalid. */
+    @Test
+    void keyCheckAcceptsRealKeyAndRejectsBogusKey() throws Exception {
+        String keyFile = System.getenv("LIVE_TRANSLATE_SMOKE_KEY_FILE");
+        assumeTrue(keyFile != null, "live smoke test not configured");
+        String apiKey = readApiKey(Paths.get(keyFile));
+        GeminiKeyCheck.Result good = GeminiKeyCheck.check(apiKey, ModConfig.DEFAULT_MODEL, "de").get(30, java.util.concurrent.TimeUnit.SECONDS);
+        assertTrue(good.ok(), "real key rejected: " + good.error);
+        GeminiKeyCheck.Result bad = GeminiKeyCheck.check("AIzaSyInvalidKeyForTesting0000000000000", ModConfig.DEFAULT_MODEL, "de")
+            .get(30, java.util.concurrent.TimeUnit.SECONDS);
+        assertEquals(GeminiError.Kind.INVALID_KEY, bad.error.kind);
+        GeminiKeyCheck.Result badLanguage = GeminiKeyCheck.check(apiKey, ModConfig.DEFAULT_MODEL, "xx-nope")
+            .get(30, java.util.concurrent.TimeUnit.SECONDS);
+        assertEquals(GeminiError.Kind.BAD_LANGUAGE, badLanguage.error.kind);
+        System.out.printf(Locale.ROOT, "%n=== Key check === good: %d ms, bogus: %s, bad language: %s%n",
+            good.millis, bad.error.kind, badLanguage.error.kind);
+    }
+
     /**
      * Checks whether the translate model accepts {@code sessionResumption} in the setup and hands out handles.
      * Extra opt-in: {@code LIVE_TRANSLATE_SMOKE_RESUMPTION=true}.

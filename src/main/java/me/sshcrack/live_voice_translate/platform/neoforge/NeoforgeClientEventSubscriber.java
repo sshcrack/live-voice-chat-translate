@@ -13,6 +13,13 @@ public class NeoforgeClientEventSubscriber {
 	@SubscribeEvent
 	public static void onClientSetup(final FMLClientSetupEvent event) {
 		LiveVoiceTranslate.onInitializeClient();
+		//? if <=1.21.1 {
+		// "Config" button in the mod list opens setup / settings.
+		net.neoforged.fml.ModList.get().getModContainerById(LiveVoiceTranslate.MOD_ID).ifPresent(container ->
+			container.registerExtensionPoint(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class,
+				(net.neoforged.neoforge.client.gui.IConfigScreenFactory) (mod, parent) ->
+					me.sshcrack.live_voice_translate.client.Screens.configScreen(parent)));
+		//?}
 	}
 }
  *///?}
