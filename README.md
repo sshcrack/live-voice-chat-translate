@@ -4,6 +4,12 @@ Real-time translation of Simple Voice Chat audio with the Gemini Live API (`gemi
 Requires the [Gemini Live Library](https://github.com/sshcrack/gemini-live-library) mod (`gemini_live_lib`).
 Design for server-side and per-player modes: [docs/translation-modes-design.md](docs/translation-modes-design.md).
 
+## License
+
+All Rights Reserved, see [LICENSE](LICENSE). Portions derived from
+[stonecutter-mod-template](https://github.com/rotgruengelb/stonecutter-mod-template) stay under the MIT License;
+see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
 ## Config
 
 `config/live_voice_translate.properties` (the `GEMINI_API_KEY` env var overrides `apiKey`):
@@ -31,6 +37,9 @@ originalAudioVolume=0.15
 ---
 
 # Stonecutter Mod Template
+
+> The rest of this README is the original stonecutter-mod-template documentation, kept for reference.
+> The template itself is MIT-licensed; this mod is not (see License above).
 
 A multi-platform Minecraft mod template for **Fabric**, **NeoForge**, and **Forge**,
 using [Stonecutter](https://stonecutter.kikugie.dev/) for

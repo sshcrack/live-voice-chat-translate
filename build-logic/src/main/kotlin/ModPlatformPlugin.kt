@@ -176,7 +176,13 @@ abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 		tasks.withType<Jar>().configureEach {
 			archiveBaseName.set(ctx.modId)
 			dependsOn(generateTask)
+			// License and the MIT notice for template-derived material must ship with every copy.
+			// Only the base jars: remapJar/remapSourcesJar copy them over from their input.
+			if (name == "jar" || name == "sourcesJar") {
+				from(rootProject.file("LICENSE")) { rename { "LICENSE_${ctx.modId}" } }
+				from(rootProject.file("THIRD_PARTY_NOTICES.md")) { rename { "THIRD_PARTY_NOTICES_${ctx.modId}.md" } }
 			}
+		}
 	}
 
 	/**
