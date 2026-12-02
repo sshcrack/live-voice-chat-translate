@@ -40,33 +40,25 @@ stonecutter {
 	}
 }
 
-val libraryDir = file("../gemini-live-library")
-if (libraryDir.exists()) {
+// Gemini Live Library (a separate mod). It is only built for 1.20.1-forge and 1.21.1-neoforge; other targets
+// compile against the 1.20.1-forge jar (see ModPlatformPlugin.configureGeminiLib in build-logic). For a
+// library version that isn't on maven.sshcrack.me yet, point GEMINI_LIVE_LIBRARY_DIR at a checkout
+// (default: ../gemini-live-library) and Gradle builds it as a composite instead of downloading it.
+val geminiLibVersion = Regex("""(?m)^gemini_live_lib_version\s*=\s*"([^"]+)"""")
+	.find(file("stonecutter.properties.toml").readText())?.groupValues?.get(1)
+	?: error("gemini_live_lib_version missing from stonecutter.properties.toml")
+val libraryDir = System.getenv("GEMINI_LIVE_LIBRARY_DIR")?.let(::file) ?: file("../gemini-live-library")
+if (libraryDir.resolve("settings.gradle.kts").exists()) {
 	println("Including Gemini Live Library from $libraryDir")
-	val geminiVersion = "2.3.4"
 	includeBuild(libraryDir) {
 		dependencySubstitution {
-			val combos = listOf(
-				"1.16.5" to "fabric",
-				"1.18.2" to "fabric", "1.18.2" to "forge",
-				"1.19.2" to "fabric", "1.19.2" to "forge",
-				"1.20.1" to "fabric", "1.20.1" to "forge",
-				"1.21.1" to "fabric", "1.21.1" to "neoforge",
-				"1.21.4" to "fabric", "1.21.4" to "neoforge",
-				"1.21.5" to "fabric", "1.21.5" to "neoforge",
-				"1.21.8" to "fabric", "1.21.8" to "neoforge",
-				"1.21.10" to "fabric", "1.21.10" to "neoforge",
-				"1.21.11" to "fabric", "1.21.11" to "neoforge",
-				"26.1.2" to "fabric", "26.1.2" to "neoforge"
-			)
-			combos.forEach { (mc, loader) ->
-				substitute(module("me.sshcrack:gemini_live_lib:$geminiVersion-$mc-$loader"))
-					.using(project(":$mc-$loader"))
+			listOf("1.20.1-forge", "1.21.1-neoforge").forEach { target ->
+				substitute(module("me.sshcrack:gemini_live_lib:$geminiLibVersion-$target")).using(project(":$target"))
 			}
 		}
 	}
 } else {
-	println("Warning: Gemini Live Library not found, skipping includeBuild")
+	println("Gemini Live Library checkout not found at $libraryDir; resolving gemini_live_lib $geminiLibVersion from Maven")
 }
 
 private fun getBuildscript(loader: String, version: String): String {

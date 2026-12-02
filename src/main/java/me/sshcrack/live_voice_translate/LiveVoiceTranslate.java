@@ -35,8 +35,8 @@ public class LiveVoiceTranslate {
 		*///?}
 		ModConfig config = ModConfig.load();
 		if (config.isEnabled()) {
-			TranslationManager.initialize(config.getApiKey(), config.getTargetLanguage(), config.getMaxWebSockets());
-			LOGGER.info("Translation enabled, target language: {}", config.getTargetLanguage());
+			TranslationManager.initialize(config.getApiKey(), config.getModel(), config.getTargetLanguage(), config.getMaxWebSockets());
+			LOGGER.info("Translation enabled, model: {}, target language: {}", config.getModel(), config.getTargetLanguage());
 		} else {
 			LOGGER.warn("Translation disabled (no valid API key configured)");
 		}

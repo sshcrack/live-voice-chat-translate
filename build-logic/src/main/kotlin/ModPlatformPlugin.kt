@@ -57,6 +57,11 @@ abstract class GenerateModManifestTask : DefaultTask() {
 	}
 }
 
+/** Targets the Gemini Live Library publishes a mod jar for. */
+val GEMINI_LIB_TARGETS = setOf("1.20.1-forge", "1.21.1-neoforge")
+/** Loader-agnostic jar that the other targets compile against. */
+const val GEMINI_LIB_COMPILE_TARGET = "1.20.1-forge"
+
 abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 	override fun apply(project: Project) = with(project) {
 		val inferredLoader = Loader.of(project.buildFile.name.substringAfter('.').replace(".gradle.kts", ""))
@@ -98,9 +103,11 @@ abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 
 		registerGenerateManifestTask(ctx)
 		configureJarTask(ctx)
+		configureGeminiLib(ctx)
 		configureIdea()
 		configureProcessResources(ctx)
 		configureJava(ctx)
+		configureTests()
 		configureDowngrade(ctx)
 		registerBuildAndCollectTask(ctx)
 
@@ -108,6 +115,25 @@ abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 
 		if (envTrue("PUB_MAVEN_ENABLE")) {
 			configureMavenPublishing(ctx)
+		}
+	}
+
+	private fun Project.configureTests() {
+		dependencies.add("testImplementation", dependencies.platform("org.junit:junit-bom:5.14.1"))
+		dependencies.add("testImplementation", "org.junit.jupiter:junit-jupiter")
+		dependencies.add("testRuntimeOnly", "org.junit.platform:junit-platform-launcher")
+		// ModDevGradle's plain test classpath lacks the libraries Minecraft normally provides.
+		dependencies.add("testImplementation", "com.google.code.gson:gson:2.10.1")
+		dependencies.add("testRuntimeOnly", "org.slf4j:slf4j-simple:2.0.16")
+		tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+			useJUnitPlatform()
+			// Opt-in live smoke test (see LiveTranslateSmokeTest) reads these.
+			listOf("LIVE_TRANSLATE_SMOKE_KEY_FILE", "LIVE_TRANSLATE_SMOKE_WAV", "LIVE_TRANSLATE_SMOKE_OUT", "LIVE_TRANSLATE_SMOKE_MODEL", "LIVE_TRANSLATE_SMOKE_TARGET", "LIVE_TRANSLATE_SMOKE_RESUMPTION").forEach { name ->
+				env(name)?.let { environment(name, it) }
+			}
+			// Live runs must not be served from the build cache.
+			if (env("LIVE_TRANSLATE_SMOKE_KEY_FILE") != null) outputs.upToDateWhen { false }
+			testLogging { events("passed", "skipped", "failed"); showStandardStreams = env("LIVE_TRANSLATE_SMOKE_KEY_FILE") != null }
 		}
 	}
 
@@ -151,6 +177,25 @@ abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 			archiveBaseName.set(ctx.modId)
 			dependsOn(generateTask)
 			}
+	}
+
+	/**
+	 * Adds the Gemini Live Library, which players install as a separate mod (`gemini_live_lib`).
+	 *
+	 * The library is only built for [GEMINI_LIB_TARGETS]. Apart from its loader entrypoint it is plain Java,
+	 * so every other target compiles against the 1.20.1-forge jar (Java 17 bytecode, the lowest) without
+	 * bundling it. Targets the library has no build for compile but can't run in dev until it publishes one.
+	 */
+	private fun Project.configureGeminiLib(ctx: Context) {
+		val target = sc.current.project
+		val version = prop("gemini_live_lib_version")
+		if (target in GEMINI_LIB_TARGETS) {
+			dependencies.add("implementation", "me.sshcrack:gemini_live_lib:$version-$target")
+		} else {
+			val coordinate = "me.sshcrack:gemini_live_lib:$version-$GEMINI_LIB_COMPILE_TARGET"
+			dependencies.add("compileOnly", coordinate)
+			dependencies.add("testImplementation", coordinate)
+		}
 	}
 
 	private fun Project.configureIdea() {

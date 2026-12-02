@@ -108,7 +108,6 @@ repositories {
 
 dependencies {
 	implementation("de.maxhenkel.voicechat:voicechat-api:${prop("voicechat_api_version")}")
-	implementation("me.sshcrack:gemini_live_lib:${prop("gemini_live_lib_version")}-${prop("deps.minecraft")}-neoforge")
 	if (stonecutter.eval(sc.current.version, "<26")) {
 		runtimeOnly("maven.modrinth:simple-voice-chat:neoforge-${prop("deps.minecraft")}-${prop("voicechat_mod_version")}")
 	} else {

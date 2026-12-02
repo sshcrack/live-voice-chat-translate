@@ -28,18 +28,20 @@ public class TranslationManager {
     });
 
     private final String apiKey;
+    private final String model;
     private final String targetLanguage;
     private final int maxSockets;
 
-    private TranslationManager(String apiKey, String targetLanguage, int maxSockets) {
+    private TranslationManager(String apiKey, String model, String targetLanguage, int maxSockets) {
         this.apiKey = apiKey;
+        this.model = model;
         this.targetLanguage = targetLanguage;
         this.maxSockets = maxSockets;
         this.scheduler.scheduleAtFixedRate(this::checkIdleSessions, 5, 1, TimeUnit.SECONDS);
     }
 
-    public static void initialize(String apiKey, String targetLanguage, int maxSockets) {
-        INSTANCE = new TranslationManager(apiKey, targetLanguage, maxSockets);
+    public static void initialize(String apiKey, String model, String targetLanguage, int maxSockets) {
+        INSTANCE = new TranslationManager(apiKey, model, targetLanguage, maxSockets);
     }
 
     public static TranslationManager get() {
@@ -68,7 +70,7 @@ public class TranslationManager {
             if (session == null) {
                 LiveVoiceTranslate.LOGGER.info("[TM] New session for player {} ({} pending)",
                     playerId, pendingList.size());
-                session = new PlayerTranslateSession(playerId, apiKey, targetLanguage);
+                session = new PlayerTranslateSession(playerId, apiKey, model, targetLanguage);
                 activeSessions.put(playerId, session);
                 if (getOpenSocketCount() < maxSockets) {
                     session.connect();

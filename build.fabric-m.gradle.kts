@@ -75,7 +75,6 @@ dependencies {
 	implementation("net.fabricmc:fabric-loader:${prop("deps.fabric-loader")}")
 	implementation("de.maxhenkel.voicechat:voicechat-api:${prop("voicechat_api_version")}")
 	implementation("net.fabricmc.fabric-api:fabric-api:${prop("deps.fabric_api")}")
-	implementation("me.sshcrack:gemini_live_lib:${prop("gemini_live_lib_version")}-${prop("deps.minecraft")}-fabric")
 	runtimeOnly("de.maxhenkel.voicechat:voicechat-api:${prop("voicechat_api_version")}:fabric-stub")
 	runtimeOnly("maven.modrinth:simple-voice-chat:fabric-${prop("voicechat_mod_version")}+${prop("deps.minecraft")}")
 	runtimeOnly("net.fabricmc.fabric-api:fabric-api:${prop("deps.fabric_api")}")

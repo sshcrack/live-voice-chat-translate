@@ -1,3 +1,35 @@
+# Live Voice Chat Translate
+
+Real-time translation of Simple Voice Chat audio with the Gemini Live API (`gemini-4-live-translate` by default).
+Requires the [Gemini Live Library](https://github.com/sshcrack/gemini-live-library) mod (`gemini_live_lib`).
+Design for server-side and per-player modes: [docs/translation-modes-design.md](docs/translation-modes-design.md).
+
+## Config
+
+`config/live_voice_translate.properties` (the `GEMINI_API_KEY` env var overrides `apiKey`):
+
+```properties
+apiKey=
+# gemini-4-live-translate (default) or gemini-3.5-live-translate-preview; "4" and "3.5" also work
+model=gemini-4-live-translate
+targetLanguage=en
+maxWebSockets=3
+originalAudioVolume=0.15
+```
+
+## Development
+
+- Gemini Live Library is only built for 1.20.1-forge and 1.21.1-neoforge. Other targets compile against
+  the 1.20.1-forge jar (it is plain Java) and declare `gemini_live_lib` as a required mod.
+- To build against an unreleased library version, point `GEMINI_LIVE_LIBRARY_DIR` at a checkout
+  (default `../gemini-live-library`); Gradle includes it as a composite build.
+- Unit tests: `./gradlew :1.21.1-fabric:test`. Live smoke test (opt-in, real API calls):
+  `LIVE_TRANSLATE_SMOKE_KEY_FILE=<file with geminiApiKey: "...">  LIVE_TRANSLATE_SMOKE_WAV=<48 kHz mono speech.wav>
+  ./gradlew :1.21.1-fabric:test --tests '*LiveTranslateSmokeTest*'`; optional `LIVE_TRANSLATE_SMOKE_MODEL=3.5`,
+  `LIVE_TRANSLATE_SMOKE_OUT=<dir>`, `LIVE_TRANSLATE_SMOKE_RESUMPTION=true`.
+
+---
+
 # Stonecutter Mod Template
 
 A multi-platform Minecraft mod template for **Fabric**, **NeoForge**, and **Forge**,
