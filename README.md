@@ -129,6 +129,13 @@ repeatSameLanguage=true
   evidence); `-Dlive_voice_translate.test.consentProtocol=<n>` makes a client report a different protocol, to test
   the mismatch path.
   `scripts/test-translate.sh` sets this up for the dev client.
+- Local offline server with two offline clients (no accounts, nothing reachable from outside: the game and voice
+  ports bind to 127.0.0.1): `scripts/offline-test.sh neo setup --accept-eula` once (downloads with pinned
+  checksums into `~/.local/share/lvt-offline-test`), build with `./gradlew buildReleaseTargets`, then
+  `scripts/offline-test.sh neo start` (or `forge`; `--speaker-without-mod` for an unmodded speaker) and
+  `scripts/offline-test.sh neo stop`. Needs Java 21. Expected with release jars: voice chat works, nobody is
+  translated. `LVT_MOD_JAR=<devtools jar> LVT_SERVER_JVM_ARGS=-Dlive_voice_translate.test.trustOfflineIdentities=true`
+  turns it into a positive test of a devtools build; that is never online-mode evidence.
 
 ---
 

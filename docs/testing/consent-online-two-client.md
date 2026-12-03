@@ -63,3 +63,11 @@ listeners translate nobody and make no connection to Google, and the speaker is 
 fresh config leaves translation and My voice off. The speaker-only path (Welcome, My voice, "Done for now") works
 without the privacy checkbox or a key. Switching off in Settings or setup stops at once; with a devtools build
 and the test speaker (single player) the live session closed immediately and no new one was opened.
+
+Offline launcher run (2026-12-03, `scripts/offline-test.sh`, release jars from d204258, synthetic audio): on an
+offline loopback server with the old trust property on server and clients, proximity voice reached the listener
+unchanged (transcribed as the original German), the listener opened no Gemini session and made no Google
+connection, with the speaker's My voice on and also with the speaker rejoining without the mod (command opt-in
+refused). Both targets. The devtools build on the same launcher (test flag) translated, cut off on
+`/voicetranslate consent withdraw`, and stayed off after reconnecting.
+
