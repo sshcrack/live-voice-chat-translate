@@ -4,14 +4,13 @@ Release gate for 0.1.0 (consent v2: protocol 2, notice v2). Needs two Mojang-aut
 agreed to take part, a server in **online mode** that only they can join (whitelist), and synthetic speech played
 into the speaker's microphone. Never use a recording of anyone who didn't agree.
 
-Do **not** set `live_voice_translate.test.trustOfflineIdentities` or `live_voice_translate.test.consentProtocol`
-for this test; check that the server log has no `TEST MODE` line.
+Use the release jars, never a devtools build; check that the server log has no `TEST BUILD` line.
 
 ## Setup
 
 - [ ] Server: NeoForge 1.21.1 (then repeat on Forge 1.20.1) with Simple Voice Chat, Gemini Live Library and the
       candidate jar (record its SHA-256). `online-mode=true`, `white-list=true` with only accounts A and B.
-- [ ] Server log on start: `[Consent] Speaker consent ready (protocol 2, notice v2)` and no `TEST MODE`.
+- [ ] Server log on start: `[Consent] Speaker consent ready (protocol 2, notice v2)` and no `TEST BUILD`.
 - [ ] Client L (listener, account A): candidate jar, own Gemini key, translation on, target language English.
 - [ ] Client S (speaker, account B): same jar, a fresh config (no `live_voice_translate.properties`).
 - [ ] A second installation for account B **without** this mod (Simple Voice Chat only).
@@ -50,9 +49,17 @@ for this test; check that the server log has no `TEST MODE` line.
 
 ## Verified locally without authenticated accounts (2026-12-03)
 
-Offline-mode dedicated servers with `trustOfflineIdentities` (test only) and two local clients on both targets,
+These are **not** online-mode evidence. Offline-mode dedicated servers with `trustOfflineIdentities` (a test hook
+that now exists only in devtools builds, not in release jars) and two local clients on both targets,
 plus single-player runs with the test speaker; synthetic audio only. Two-client cases 2 and 4–10 behaved as
 expected on NeoForge 1.21.1 and Forge 1.20.1 (case 1 on NeoForge; on Forge the unmodded run came after an
 opt-in, as case 7). Default off, the GUI switch, withdrawal and case 13 (protocol mismatch) were also checked in
 single player on both. Not covered: Mojang authentication, real microphones and people, two machines over a real
 network, case 3 without onboarding, case 11 while speaking, case 12 with a second server, case 14.
+
+Release-jar checks (2026-12-03, final candidate, both targets, synthetic audio): an offline-mode server with the
+old `trustOfflineIdentities` property set on the server and both clients logs "Offline-mode server … nobody",
+listeners translate nobody and make no connection to Google, and the speaker is told why. Skipping setup on a
+fresh config leaves translation and My voice off. The speaker-only path (Welcome, My voice, "Done for now") works
+without the privacy checkbox or a key. Switching off in Settings or setup stops at once; with a devtools build
+and the test speaker (single player) the live session closed immediately and no new one was opened.

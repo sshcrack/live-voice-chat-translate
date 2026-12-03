@@ -33,6 +33,10 @@ public final class ClientUi {
         TranslationManager.notifier = ClientUi::chat;
         TranslationManager.voiceChatNotice = ClientUi::onVoiceChatConnected;
         me.sshcrack.live_voice_translate.consent.MyVoice.notifier = ClientUi::chat;
+        me.sshcrack.live_voice_translate.consent.MyVoice.self = () -> {
+            net.minecraft.client.player.LocalPlayer player = net.minecraft.client.Minecraft.getInstance().player;
+            return player == null ? null : player.getUUID();
+        };
         if (HAS_SCREENS) startFirstRunWatcher();
     }
 

@@ -75,6 +75,19 @@ public final class SpeakerConsent {
         update(Snapshot.NONE);
     }
 
+    /**
+     * Removes one speaker from the current list right away, without waiting for the server (the local player
+     * switched their own voice off; the server's next list confirms it). Can only remove, never add.
+     */
+    public void revokeLocally(UUID speaker) {
+        Snapshot s = snapshot;
+        if (speaker == null || !s.allowed.contains(speaker)) return;
+        Set<UUID> allowed = new HashSet<>(s.allowed);
+        allowed.remove(speaker);
+        LiveVoiceTranslate.LOGGER.info("[Consent] Removed {} from the consent list locally (switched off here)", speaker);
+        update(new Snapshot(s.support, Collections.unmodifiableSet(allowed)));
+    }
+
     /** Handles the consent list sent by the server. Anything unexpected allows nobody. */
     public void onServerList(int protocol, int noticeVersion, boolean identitiesVerified, Collection<UUID> ids) {
         Snapshot next;

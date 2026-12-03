@@ -62,8 +62,9 @@ public class SettingsScreen extends LayoutScreen {
         else where = "not available on this server";
         rowButton(Component.literal("My voice: shared, " + where + " (switch off)"), b -> {
             config.setSharingMyVoice(false);
-            save();
+            // Stop first: saving re-applies the config and restarts sessions, which must not reopen this voice.
             MyVoice.report();
+            save();
             rebuildWidgets();
         }, "Stops translation of your voice right away.");
     }

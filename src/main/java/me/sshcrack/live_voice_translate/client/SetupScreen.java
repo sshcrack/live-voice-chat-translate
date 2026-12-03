@@ -21,8 +21,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * First-run setup: what the mod does, the privacy notice, the API key (with a test), the language, then an
- * explicit choice to switch translation on. Every page can be skipped; the next visit resumes where it stopped.
+ * First-run setup: what the mod does, the optional "My voice" switch (speaker side, needs no key and no listener
+ * notice), the privacy notice for translating others, the API key (with a test), the language, then an explicit
+ * choice to switch translation on. Every page can be skipped; the next visit resumes where it stopped.
  * Nothing is sent to Google before the player presses "Test key" (after accepting the notice) or switches
  * translation on.
  */
@@ -30,7 +31,7 @@ public class SetupScreen extends LayoutScreen {
 
     static final String KEY_URL = "https://aistudio.google.com/apikey";
 
-    enum Page { WELCOME, PRIVACY, MY_VOICE, KEY, LANGUAGE, FINISH }
+    enum Page { WELCOME, MY_VOICE, PRIVACY, KEY, LANGUAGE, FINISH }
 
     /** Result of the last key test in this game session; the key it was for, so edits invalidate it. */
     static String testedKey;
@@ -105,7 +106,7 @@ public class SetupScreen extends LayoutScreen {
         text("  • your own Gemini API key from Google AI Studio (setup shows how)", WHITE);
         bottomButtons(
             Component.literal("Skip for now"), (Button.OnPress) b -> skip(),
-            Component.literal("Next"), (Button.OnPress) b -> minecraft.setScreen(go(Page.PRIVACY)));
+            Component.literal("Next"), (Button.OnPress) b -> minecraft.setScreen(go(Page.MY_VOICE)));
     }
 
     private void requirement(String name, String modId) {
@@ -138,12 +139,12 @@ public class SetupScreen extends LayoutScreen {
             nextButton.active = privacyChecked;
         }, null);
         List<Button> buttons = bottomButtons(
-            Component.literal("Back"), (Button.OnPress) b -> minecraft.setScreen(go(Page.WELCOME)),
+            Component.literal("Back"), (Button.OnPress) b -> minecraft.setScreen(go(Page.MY_VOICE)),
             Component.literal("Skip for now"), (Button.OnPress) b -> skip(),
             Component.literal("Next"), (Button.OnPress) b -> {
                 config.setPrivacyAccepted(true);
                 save();
-                minecraft.setScreen(go(Page.MY_VOICE));
+                minecraft.setScreen(go(Page.KEY));
             });
         nextButton = buttons.get(2);
         nextButton.active = privacyChecked;
@@ -161,20 +162,22 @@ public class SetupScreen extends LayoutScreen {
         Button[] toggle = new Button[1];
         toggle[0] = rowButton(myVoiceLabel(), b -> {
             config.setSharingMyVoice(!config.isSharingMyVoice());
-            save();
+            // Report (and, when switching off, stop locally) before saving re-applies the config.
             MyVoice.report();
+            save();
             toggle[0].setMessage(myVoiceLabel());
         }, null);
-        text("Off by default. Not needed to translate others.", GRAY);
+        text("Off by default. Not needed to translate others, and doesn't need an API key.", GRAY);
         if (config.isSetupCompleted()) {
             // Opened from the settings screen.
             bottomButtons(Component.literal("Done"), (Button.OnPress) b -> minecraft.setScreen(parent));
             return;
         }
         bottomButtons(
-            Component.literal("Back"), (Button.OnPress) b -> minecraft.setScreen(go(Page.PRIVACY)),
-            Component.literal("Skip for now"), (Button.OnPress) b -> skip(),
-            Component.literal("Next"), (Button.OnPress) b -> minecraft.setScreen(go(Page.KEY)));
+            Component.literal("Back"), (Button.OnPress) b -> minecraft.setScreen(go(Page.WELCOME)),
+            // Speakers who don't want to translate others can stop here; the switch is already saved.
+            Component.literal("Done for now"), (Button.OnPress) b -> skip(),
+            Component.literal("Next"), (Button.OnPress) b -> minecraft.setScreen(go(Page.PRIVACY)));
     }
 
     private Component myVoiceLabel() {
@@ -221,7 +224,7 @@ public class SetupScreen extends LayoutScreen {
             "Connects to Gemini once to check the key. Sends no audio.");
         statusY = cursorY;
         List<Button> buttons = bottomButtons(
-            Component.literal("Back"), (Button.OnPress) b -> { storeKey(); minecraft.setScreen(go(Page.MY_VOICE)); },
+            Component.literal("Back"), (Button.OnPress) b -> { storeKey(); minecraft.setScreen(go(Page.PRIVACY)); },
             Component.literal("Skip for now"), (Button.OnPress) b -> { storeKey(); skip(); },
             Component.literal("Next"), (Button.OnPress) b -> { storeKey(); minecraft.setScreen(go(Page.LANGUAGE)); });
         nextButton = buttons.get(2);

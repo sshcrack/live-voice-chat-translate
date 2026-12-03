@@ -1,4 +1,5 @@
-package me.sshcrack.live_voice_translate;
+//? if devtools {
+/*package me.sshcrack.live_voice_translate;
 
 import de.maxhenkel.voicechat.api.Position;
 import de.maxhenkel.voicechat.api.ServerPlayer;
@@ -15,20 +16,19 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Diagnostic only, off unless the JVM is started with {@code -Dlive_voice_translate.testSpeaker=<wav file>}
- * (or the {@code LIVE_VOICE_TRANSLATE_TEST_SPEAKER} environment variable is set to one).
- * The (integrated) server then plays that recording to each player shortly after their voice chat connects, as
- * if another player were speaking. Used to test translation end to end without a second person.
- * <p>
- * {@code -Dlive_voice_translate.testSpeaker.mode=entity|locational} (default locational) picks the voice chat
- * packet type; {@code .delayMs} the delay (default 5000).
- * <p>
- * Consent: the recording is sent under its own channel id, which never appears in a server's consent list, so it is
- * not translated. With {@code -Dlive_voice_translate.testSpeaker.as=self} it is sent under the receiving player's own
- * id instead, so it is translated only while that player's own mod client has "My voice" switched on.
- * Use only synthetic recordings or recordings of people who agreed.
- */
+// Diagnostic only, present only in devtools test builds ({@code -Plive_voice_translate.devtools=true}); there it is
+// off unless the JVM is started with {@code -Dlive_voice_translate.testSpeaker=<wav file>}
+// (or the {@code LIVE_VOICE_TRANSLATE_TEST_SPEAKER} environment variable is set to one).
+// The (integrated) server then plays that recording to each player shortly after their voice chat connects, as
+// if another player were speaking. Used to test translation end to end without a second person.
+//
+// {@code -Dlive_voice_translate.testSpeaker.mode=entity|locational} (default locational) picks the voice chat
+// packet type; {@code .delayMs} the delay (default 5000).
+//
+// Consent: the recording is sent under its own channel id, which never appears in a server's consent list, so it is
+// not translated. With {@code -Dlive_voice_translate.testSpeaker.as=self} it is sent under the receiving player's own
+// id instead, so it is translated only while that player's own mod client has "My voice" switched on.
+// Use only synthetic recordings or recordings of people who agreed.
 public final class TestSpeaker {
 
     private static final String WAV = System.getProperty("live_voice_translate.testSpeaker",
@@ -88,3 +88,4 @@ public final class TestSpeaker {
         }
     }
 }
+*///?}

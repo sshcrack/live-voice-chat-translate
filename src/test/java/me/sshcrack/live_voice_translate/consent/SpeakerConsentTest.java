@@ -69,4 +69,18 @@ class SpeakerConsentTest {
         assertEquals(SpeakerConsent.Support.NONE, consent.snapshot().support);
         assertEquals(3, changes.get());
     }
+
+    @Test
+    void localRevocationRemovesAtOnceAndNeverAdds() {
+        SpeakerConsent consent = new SpeakerConsent();
+        consent.onServerList(ConsentNotice.PROTOCOL, ConsentNotice.VERSION, true, java.util.Arrays.asList(ALICE, BOB));
+        consent.revokeLocally(ALICE);
+        assertFalse(consent.allows(ALICE));
+        assertTrue(consent.allows(BOB));
+        consent.revokeLocally(null);
+        SpeakerConsent empty = new SpeakerConsent();
+        empty.revokeLocally(ALICE);
+        assertFalse(empty.allows(ALICE));
+        assertEquals(SpeakerConsent.Support.NONE, empty.snapshot().support);
+    }
 }

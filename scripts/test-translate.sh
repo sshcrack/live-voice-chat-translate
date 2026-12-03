@@ -248,4 +248,6 @@ echo ""
 cd "$PROJECT_DIR"
 export LIVE_VOICE_TRANSLATE_TEST_SPEAKER="$TEST_WAV"
 export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dlive_voice_translate.testSpeaker.as=self"
-./gradlew runActiveClient
+# The test speaker only exists in devtools builds (never in releases).
+./gradlew "Refresh active project" -Plive_voice_translate.devtools=true > /dev/null 2>&1
+./gradlew runActiveClient -Plive_voice_translate.devtools=true

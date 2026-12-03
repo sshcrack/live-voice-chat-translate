@@ -4,6 +4,7 @@ import me.sshcrack.live_voice_translate.LiveVoiceTranslate;
 import me.sshcrack.live_voice_translate.ModConfig;
 
 import java.io.IOException;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -23,6 +24,8 @@ public final class MyVoice {
     public static volatile Supplier<ModConfig> config = ModConfig::get;
     /** Shows a short message to the player (set by the client UI). */
     public static volatile Consumer<String> notifier = message -> { };
+    /** The local player's id while connected, or null (set by the client UI). */
+    public static volatile Supplier<UUID> self = () -> null;
     private static volatile boolean reportedThisConnection;
 
     private MyVoice() {
@@ -43,6 +46,9 @@ public final class MyVoice {
     /** Sends the current switch state (after the player changed it). */
     public static boolean report() {
         boolean on = config.get().isSharingMyVoice();
+        // Switching off takes effect here at once (e.g. in single player, where this client also listens), before
+        // the server's new list arrives.
+        if (!on) SpeakerConsent.get().revokeLocally(self.get());
         boolean sent;
         try {
             sent = sender.send(protocol(), ConsentNotice.VERSION, on);
@@ -64,12 +70,14 @@ public final class MyVoice {
         } catch (IOException e) {
             LiveVoiceTranslate.LOGGER.error("[Consent] Could not save My voice = off: {}", e.toString());
         }
+        SpeakerConsent.get().revokeLocally(self.get());
         LiveVoiceTranslate.LOGGER.info("[Consent] My voice switched off (withdrawn on the server)");
         notifier.accept("My voice is now off: other players no longer translate your voice.");
     }
 
-    /** Protocol this client speaks; a test property can change it to check that servers reject mismatches. */
+    /** Protocol this client speaks; only a devtools test build can change it, to check that servers reject mismatches. */
     static int protocol() {
-        return Integer.getInteger("live_voice_translate.test.consentProtocol", ConsentNotice.PROTOCOL);
+        int override = me.sshcrack.live_voice_translate.devtools.DevFlags.CONSENT_PROTOCOL_OVERRIDE;
+        return override >= 0 ? override : ConsentNotice.PROTOCOL;
     }
 }

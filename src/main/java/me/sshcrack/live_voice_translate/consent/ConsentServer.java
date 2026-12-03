@@ -36,9 +36,8 @@ public final class ConsentServer {
     public static volatile Sender sender = (player, protocol, noticeVersion, verified, ids) -> { };
     public static volatile Revoker revoker = player -> { };
     private static final ConsentSessions SESSIONS = new ConsentSessions();
-    // Test only (local multi-client tests with offline accounts): treat an offline-mode server's identities as
-    // verified. Consent stays bound to each player's own connection and mod client; never set this on a real server.
-    private static final boolean TEST_TRUST_OFFLINE = Boolean.getBoolean("live_voice_translate.test.trustOfflineIdentities");
+    // Always false outside devtools test builds (compile-time constant): offline-mode identities are never trusted.
+    private static final boolean TEST_TRUST_OFFLINE = me.sshcrack.live_voice_translate.devtools.DevFlags.TRUST_OFFLINE_IDENTITIES;
     private static volatile MinecraftServer server;
 
     private ConsentServer() {
@@ -48,8 +47,8 @@ public final class ConsentServer {
         server = s;
         SESSIONS.clear();
         if (TEST_TRUST_OFFLINE) {
-            LiveVoiceTranslate.LOGGER.warn("[Consent] TEST MODE: live_voice_translate.test.trustOfflineIdentities is set; "
-                + "offline-mode identities are treated as verified. Never use this on a real server.");
+            LiveVoiceTranslate.LOGGER.warn("[Consent] TEST BUILD: offline-mode identities are treated as verified. "
+                + "Never use a devtools build on a real server.");
         }
         if (s.usesAuthentication() || TEST_TRUST_OFFLINE) {
             LiveVoiceTranslate.LOGGER.info("[Consent] Speaker consent ready (protocol {}, notice v{}): only players connected "

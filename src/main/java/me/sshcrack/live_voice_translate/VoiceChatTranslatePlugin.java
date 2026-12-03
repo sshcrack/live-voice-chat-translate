@@ -35,11 +35,13 @@ public class VoiceChatTranslatePlugin implements VoicechatPlugin {
                 TranslationManager.get().onVoiceChatDisconnected();
             }
         });
-        if (TestSpeaker.enabled()) {
+        //? if devtools {
+        /*if (TestSpeaker.enabled()) {
             LiveVoiceTranslate.LOGGER.warn("[TestSpeaker] enabled: the server will play a test recording to players");
             registration.registerEvent(PlayerConnectedEvent.class,
                 event -> TestSpeaker.onPlayerConnected(event.getVoicechat(), event.getConnection()));
         }
+        *///?}
     }
 
     private void handleIncomingSound(ClientReceiveSoundEvent event) {

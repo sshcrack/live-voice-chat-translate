@@ -34,7 +34,8 @@ and the setup screens exist only for 1.20.1-1.21.1 (Fabric would also need Mod M
 1. Install Simple Voice Chat, Gemini Live Library and this mod, start the game. The server needs the same three
    mods (see [For server owners](#for-server-owners)).
 2. The setup opens on the title screen (Skip lets you finish it later from Mods > Live Voice Chat Translate >
-   Config). It explains what happens, asks you to confirm the privacy notice, helps you create and test a
+   Config). It explains what happens, offers the optional "My voice" switch (no key or notice needed for
+   that; "Done for now" stops there), asks you to confirm the privacy notice for translating others, helps you create and test a
    Gemini API key, and picks the language (your game language by default).
 3. Translation stays **off** until you switch it on at the end of setup or in the settings. Nothing is sent to
    Google before that, except the optional "Test key" check, which sends no audio.
@@ -115,15 +116,18 @@ repeatSameLanguage=true
   `LIVE_TRANSLATE_SMOKE_KEY_FILE=<file with geminiApiKey: "...">  LIVE_TRANSLATE_SMOKE_WAV=<48 kHz mono speech.wav>
   ./gradlew :1.21.1-neoforge:test --tests '*LiveTranslateSmokeTest*'`; optional `LIVE_TRANSLATE_SMOKE_MODEL=3.5`,
   `LIVE_TRANSLATE_SMOKE_OUT=<dir>`, `LIVE_TRANSLATE_SMOKE_RESUMPTION=true`.
-- In-game test without a second player: start the client with `-Dlive_voice_translate.testSpeaker=<48 kHz mono
+- Test hooks exist only in devtools builds (`-Plive_voice_translate.devtools=true`; never released). Release
+  builds contain none of them: no property, environment variable or config makes an offline-mode server's players
+  count as verified.
+- In-game test without a second player (devtools build): start the client with `-Dlive_voice_translate.testSpeaker=<48 kHz mono
   wav>` (or env `LIVE_VOICE_TRANSLATE_TEST_SPEAKER`); the integrated server plays it to you ~5 s after voice chat
   connects, like another player talking. It is never translated unless you add
   `-Dlive_voice_translate.testSpeaker.as=self` (sent under your own player id) and switch on "My voice" in your
   own Config. Use only synthetic speech or recordings of people who agreed.
-- Test-only switches (never on a real server or client): `-Dlive_voice_translate.test.trustOfflineIdentities=true`
-  on a dedicated server treats offline-mode identities as verified, for local multi-client tests;
-  `-Dlive_voice_translate.test.consentProtocol=<n>` makes a client report a different protocol, to test the
-  mismatch path.
+- Devtools-only switches: `-Dlive_voice_translate.test.trustOfflineIdentities=true` on a dedicated server treats
+  offline-mode identities as verified, for local multi-client tests (positive results there are not online-mode
+  evidence); `-Dlive_voice_translate.test.consentProtocol=<n>` makes a client report a different protocol, to test
+  the mismatch path.
   `scripts/test-translate.sh` sets this up for the dev client.
 
 ---

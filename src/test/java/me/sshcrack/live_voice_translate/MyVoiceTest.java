@@ -65,6 +65,40 @@ class MyVoiceTest {
     }
 
     @Test
+    void switchingOffStopsLocallyBeforeTheServerAnswers() {
+        java.util.UUID own = java.util.UUID.randomUUID();
+        MyVoice.self = () -> own;
+        me.sshcrack.live_voice_translate.consent.SpeakerConsent consent = me.sshcrack.live_voice_translate.consent.SpeakerConsent.get();
+        try {
+            consent.onServerList(ConsentNotice.PROTOCOL, ConsentNotice.VERSION, true, java.util.Collections.singletonList(own));
+            assertTrue(consent.allows(own));
+            config.setSharingMyVoice(false);
+            MyVoice.report();
+            assertFalse(consent.allows(own), "own voice must stop before the server's new list arrives");
+        } finally {
+            MyVoice.self = () -> null;
+            consent.reset("test");
+        }
+    }
+
+    @Test
+    void testHooksCantBeEnabledInNormalBuilds() {
+        // The old test properties must do nothing outside devtools builds (releases are never devtools builds).
+        System.setProperty("live_voice_translate.test.trustOfflineIdentities", "true");
+        System.setProperty("live_voice_translate.test.consentProtocol", "99");
+        try {
+            assertFalse(me.sshcrack.live_voice_translate.devtools.DevFlags.TRUST_OFFLINE_IDENTITIES);
+            assertEquals(-1, me.sshcrack.live_voice_translate.devtools.DevFlags.CONSENT_PROTOCOL_OVERRIDE);
+            config.setSharingMyVoice(true);
+            MyVoice.onServerList();
+            assertEquals(ConsentNotice.PROTOCOL + "/" + ConsentNotice.VERSION + "/true", sent.get(0));
+        } finally {
+            System.clearProperty("live_voice_translate.test.trustOfflineIdentities");
+            System.clearProperty("live_voice_translate.test.consentProtocol");
+        }
+    }
+
+    @Test
     void notReportedWithoutTheModChannel() {
         serverHasChannel = false;
         config.setSharingMyVoice(true);
