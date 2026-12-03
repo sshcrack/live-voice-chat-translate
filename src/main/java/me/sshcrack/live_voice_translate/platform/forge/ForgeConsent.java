@@ -5,6 +5,7 @@ package me.sshcrack.live_voice_translate.platform.forge;
 /*import me.sshcrack.live_voice_translate.LiveVoiceTranslate;
 import me.sshcrack.live_voice_translate.consent.ConsentNotice;
 import me.sshcrack.live_voice_translate.consent.ConsentServer;
+import me.sshcrack.live_voice_translate.consent.MyVoice;
 import me.sshcrack.live_voice_translate.consent.SpeakerConsent;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
@@ -24,11 +25,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-// Forge wiring for speaker consent: the server-to-client consent list (optional on both sides, so vanilla
-// clients and servers without the mod still connect), the /voicetranslate command and server lifecycle events.
+// Forge wiring for speaker consent. The channel is optional on both sides (any version, checked per message), so
+// vanilla clients and servers without the mod still connect; a client without the mod has no channel and so can
+// never report consent.
+//   0 list    (server -> client): players whose voice may be translated now
+//   1 state   (client -> server): the player's own My voice switch, for this connection
+//   2 revoked (server -> client): withdrawn by command, switch it off on the client too
 public final class ForgeConsent {
 
-    private static final String CHANNEL_VERSION = String.valueOf(ConsentNotice.PROTOCOL);
+    private static final String CHANNEL_VERSION = "1";
     private static SimpleChannel channel;
 
     static final class ListMessage {
@@ -54,6 +59,10 @@ public final class ForgeConsent {
 
         static ListMessage read(FriendlyByteBuf buf) {
             int protocol = buf.readVarInt();
+            if (protocol != ConsentNotice.PROTOCOL) {
+                buf.skipBytes(buf.readableBytes());
+                return new ListMessage(protocol, 0, false, new ArrayList<>());
+            }
             int notice = buf.readVarInt();
             boolean verified = buf.readBoolean();
             int count = buf.readVarInt();
@@ -64,20 +73,71 @@ public final class ForgeConsent {
         }
     }
 
+    static final class StateMessage {
+        final int protocol;
+        final int noticeVersion;
+        final boolean on;
+
+        StateMessage(int protocol, int noticeVersion, boolean on) {
+            this.protocol = protocol;
+            this.noticeVersion = noticeVersion;
+            this.on = on;
+        }
+
+        void write(FriendlyByteBuf buf) {
+            buf.writeVarInt(protocol);
+            buf.writeVarInt(noticeVersion);
+            buf.writeBoolean(on);
+        }
+
+        static StateMessage read(FriendlyByteBuf buf) {
+            int protocol = buf.readVarInt();
+            if (protocol != ConsentNotice.PROTOCOL) {
+                buf.skipBytes(buf.readableBytes());
+                return new StateMessage(protocol, 0, false);
+            }
+            return new StateMessage(protocol, buf.readVarInt(), buf.readBoolean());
+        }
+    }
+
+    static final class RevokedMessage {
+        void write(FriendlyByteBuf buf) {
+        }
+
+        static RevokedMessage read(FriendlyByteBuf buf) {
+            return new RevokedMessage();
+        }
+    }
+
     private ForgeConsent() {
     }
 
     public static void init() {
         channel = NetworkRegistry.ChannelBuilder.named(new ResourceLocation(LiveVoiceTranslate.MOD_ID, "consent"))
             .networkProtocolVersion(() -> CHANNEL_VERSION)
-            .clientAcceptedVersions(NetworkRegistry.acceptMissingOr(CHANNEL_VERSION))
-            .serverAcceptedVersions(NetworkRegistry.acceptMissingOr(CHANNEL_VERSION))
+            .clientAcceptedVersions(NetworkRegistry.acceptMissingOr(version -> true))
+            .serverAcceptedVersions(NetworkRegistry.acceptMissingOr(version -> true))
             .simpleChannel();
         channel.messageBuilder(ListMessage.class, 0, NetworkDirection.PLAY_TO_CLIENT)
             .encoder(ListMessage::write)
             .decoder(ListMessage::read)
-            .consumerMainThread((message, context) -> SpeakerConsent.get()
-                .onServerList(message.protocol, message.noticeVersion, message.identitiesVerified, message.ids))
+            .consumerMainThread((message, context) -> {
+                SpeakerConsent.get().onServerList(message.protocol, message.noticeVersion, message.identitiesVerified, message.ids);
+                MyVoice.onServerList();
+            })
+            .add();
+        channel.messageBuilder(StateMessage.class, 1, NetworkDirection.PLAY_TO_SERVER)
+            .encoder(StateMessage::write)
+            .decoder(StateMessage::read)
+            .consumerMainThread((message, context) -> {
+                ServerPlayer player = context.get().getSender();
+                if (player != null) ConsentServer.onClientState(player, message.protocol, message.noticeVersion, message.on);
+            })
+            .add();
+        channel.messageBuilder(RevokedMessage.class, 2, NetworkDirection.PLAY_TO_CLIENT)
+            .encoder(RevokedMessage::write)
+            .decoder(RevokedMessage::read)
+            .consumerMainThread((message, context) -> MyVoice.onServerRevoked())
             .add();
         MinecraftForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> ConsentServer.register(event.getDispatcher()));
         MinecraftForge.EVENT_BUS.addListener((ServerStartingEvent event) -> ConsentServer.onServerStarting(event.getServer()));
@@ -85,17 +145,37 @@ public final class ForgeConsent {
         MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent event) -> {
             if (event.getEntity() instanceof ServerPlayer player) ConsentServer.onPlayerJoined(player);
         });
+        MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> {
+            if (event.getEntity() instanceof ServerPlayer player) ConsentServer.onPlayerLeft(player);
+        });
         ConsentServer.sender = (player, protocol, noticeVersion, verified, ids) -> {
             if (channel.isRemotePresent(player.connection.connection)) {
                 channel.send(PacketDistributor.PLAYER.with(() -> player), new ListMessage(protocol, noticeVersion, verified, ids));
             }
         };
+        ConsentServer.revoker = player -> {
+            if (channel.isRemotePresent(player.connection.connection)) {
+                channel.send(PacketDistributor.PLAYER.with(() -> player), new RevokedMessage());
+            }
+        };
     }
 
-    // Client only: a new connection starts with nobody allowed until that server sends its list.
+    // Client only: a new connection starts with nobody allowed and My voice unreported until that server sends its list.
     public static void initClient() {
-        MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingIn event) -> SpeakerConsent.get().reset("joined a server"));
-        MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> SpeakerConsent.get().reset("left the server"));
+        MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingIn event) -> {
+            SpeakerConsent.get().reset("joined a server");
+            MyVoice.onConnectionReset();
+        });
+        MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> {
+            SpeakerConsent.get().reset("left the server");
+            MyVoice.onConnectionReset();
+        });
+        MyVoice.sender = (protocol, noticeVersion, on) -> {
+            net.minecraft.client.multiplayer.ClientPacketListener connection = net.minecraft.client.Minecraft.getInstance().getConnection();
+            if (connection == null || !channel.isRemotePresent(connection.getConnection())) return false;
+            channel.sendToServer(new StateMessage(protocol, noticeVersion, on));
+            return true;
+        };
     }
 }
 *///?}

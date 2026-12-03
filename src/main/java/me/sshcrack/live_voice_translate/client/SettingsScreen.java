@@ -5,7 +5,7 @@ package me.sshcrack.live_voice_translate.client;
 import me.sshcrack.live_voice_translate.Languages;
 import me.sshcrack.live_voice_translate.ModConfig;
 import me.sshcrack.live_voice_translate.TranslationManager;
-import me.sshcrack.live_voice_translate.consent.ConsentNotice;
+import me.sshcrack.live_voice_translate.consent.MyVoice;
 import me.sshcrack.live_voice_translate.consent.SpeakerConsent;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
@@ -46,27 +46,26 @@ public class SettingsScreen extends LayoutScreen {
         bottomButtons(Component.literal("Done"), (Button.OnPress) b -> onClose());
     }
 
-    /** The player's own consent for their own voice; decided on the server with /voicetranslate consent. */
+    /** The player's own switch for their own voice. Turning it on shows the notice first; off is immediate. */
     private void myVoiceButton() {
-        SpeakerConsent.Snapshot snapshot = SpeakerConsent.get().snapshot();
-        if (minecraft.player == null || snapshot.support != SpeakerConsent.Support.SUPPORTED) {
-            Button b = rowButton(Component.literal("My voice: decide on a server with this mod"), x -> { },
-                "Whether other players may translate your voice. You decide on each server with "
-                    + ConsentNotice.noticeCommand() + ".");
-            b.active = false;
+        if (!config.isSharingMyVoice()) {
+            rowButton(Component.literal("My voice: not translated (switch on...)"),
+                b -> minecraft.setScreen(new SetupScreen(this, SetupScreen.Page.MY_VOICE)),
+                "Shows what it means first. Only your own voice; off by default.");
             return;
         }
-        if (SpeakerConsent.get().allows(minecraft.player.getUUID())) {
-            rowButton(Component.literal("My voice: others may translate it (withdraw)"), b -> {
-                minecraft.player.connection.sendCommand(ConsentNotice.withdrawCommand().substring(1));
-                onClose();
-            }, "Stops translation of your voice on this server right away.");
-        } else {
-            rowButton(Component.literal("My voice: not translated (read notice / opt in)"), b -> {
-                minecraft.player.connection.sendCommand(ConsentNotice.noticeCommand().substring(1));
-                onClose();
-            }, "Shows the server's notice in chat, where you can agree for your own voice.");
-        }
+        String where;
+        SpeakerConsent.Snapshot snapshot = SpeakerConsent.get().snapshot();
+        if (minecraft.player == null) where = "applies on servers with the mod";
+        else if (SpeakerConsent.get().allows(minecraft.player.getUUID())) where = "active on this server";
+        else if (snapshot.support == SpeakerConsent.Support.SUPPORTED) where = "not confirmed by this server";
+        else where = "not available on this server";
+        rowButton(Component.literal("My voice: shared, " + where + " (switch off)"), b -> {
+            config.setSharingMyVoice(false);
+            save();
+            MyVoice.report();
+            rebuildWidgets();
+        }, "Stops translation of your voice right away.");
     }
 
     private Component toggleLabel() {

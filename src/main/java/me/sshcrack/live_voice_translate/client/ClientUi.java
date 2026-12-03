@@ -32,6 +32,7 @@ public final class ClientUi {
         applyConfig(config);
         TranslationManager.notifier = ClientUi::chat;
         TranslationManager.voiceChatNotice = ClientUi::onVoiceChatConnected;
+        me.sshcrack.live_voice_translate.consent.MyVoice.notifier = ClientUi::chat;
         if (HAS_SCREENS) startFirstRunWatcher();
     }
 

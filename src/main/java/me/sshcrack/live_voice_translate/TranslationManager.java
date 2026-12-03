@@ -3,7 +3,6 @@ package me.sshcrack.live_voice_translate;
 import de.maxhenkel.voicechat.api.Position;
 import de.maxhenkel.voicechat.api.VoicechatClientApi;
 import de.maxhenkel.voicechat.api.audiochannel.ClientAudioChannel;
-import de.maxhenkel.voicechat.api.audiochannel.ClientEntityAudioChannel;
 import de.maxhenkel.voicechat.api.audiochannel.ClientLocationalAudioChannel;
 import de.maxhenkel.voicechat.api.events.ClientReceiveSoundEvent;
 import me.sshcrack.live_voice_translate.consent.SpeakerConsent;
@@ -227,6 +226,14 @@ public class TranslationManager {
                 if (speaker.channel instanceof ClientLocationalAudioChannel) {
                     ((ClientLocationalAudioChannel) speaker.channel).setLocation(p);
                 }
+            } else if (event instanceof ClientReceiveSoundEvent.EntitySound && speaker.channel instanceof ClientLocationalAudioChannel) {
+                // Proximity voice: the translation follows the speaker.
+                double[] pos = entityPosition(((ClientReceiveSoundEvent.EntitySound) event).getEntityId());
+                VoicechatClientApi currentApi = api;
+                if (pos != null && currentApi != null) {
+                    speaker.position = pos;
+                    ((ClientLocationalAudioChannel) speaker.channel).setLocation(currentApi.createPosition(pos[0], pos[1], pos[2]));
+                }
             }
         }
         if (speaker.queued || !speaker.session.isConnected()) {
@@ -295,10 +302,13 @@ public class TranslationManager {
     private static ClientAudioChannel createChannel(VoicechatClientApi api, ClientReceiveSoundEvent event) {
         UUID channelId = UUID.randomUUID();
         if (event instanceof ClientReceiveSoundEvent.EntitySound) {
+            // Simple Voice Chat's client entity channels send their audio as if from a player whose id is the
+            // channel id, so with our own channel id they would play nothing; a locational channel that follows the
+            // speaker (updated with every frame) is used instead.
             ClientReceiveSoundEvent.EntitySound e = (ClientReceiveSoundEvent.EntitySound) event;
-            Object entity = findEntity(e.getEntityId());
-            if (entity != null) {
-                ClientEntityAudioChannel channel = api.createEntityAudioChannel(channelId, api.fromEntity(entity));
+            double[] pos = entityPosition(e.getEntityId());
+            if (pos != null) {
+                ClientLocationalAudioChannel channel = api.createLocationalAudioChannel(channelId, api.createPosition(pos[0], pos[1], pos[2]));
                 channel.setDistance(e.getDistance());
                 return channel;
             }
@@ -309,6 +319,13 @@ public class TranslationManager {
             return channel;
         }
         return api.createStaticAudioChannel(channelId);
+    }
+
+    private static double[] entityPosition(UUID id) {
+        Object found = findEntity(id);
+        if (!(found instanceof net.minecraft.world.entity.Entity)) return null;
+        net.minecraft.world.entity.Entity entity = (net.minecraft.world.entity.Entity) found;
+        return new double[]{entity.getX(), entity.getEyeY(), entity.getZ()};
     }
 
     private static Object findEntity(UUID id) {

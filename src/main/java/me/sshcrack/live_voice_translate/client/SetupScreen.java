@@ -5,6 +5,8 @@ package me.sshcrack.live_voice_translate.client;
 import me.sshcrack.live_voice_translate.GeminiKeyCheck;
 import me.sshcrack.live_voice_translate.Languages;
 import me.sshcrack.live_voice_translate.ModConfig;
+import me.sshcrack.live_voice_translate.consent.ConsentNotice;
+import me.sshcrack.live_voice_translate.consent.MyVoice;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
@@ -28,7 +30,7 @@ public class SetupScreen extends LayoutScreen {
 
     static final String KEY_URL = "https://aistudio.google.com/apikey";
 
-    enum Page { WELCOME, PRIVACY, KEY, LANGUAGE, FINISH }
+    enum Page { WELCOME, PRIVACY, MY_VOICE, KEY, LANGUAGE, FINISH }
 
     /** Result of the last key test in this game session; the key it was for, so edits invalidate it. */
     static String testedKey;
@@ -77,6 +79,7 @@ public class SetupScreen extends LayoutScreen {
         switch (page) {
             case WELCOME: initWelcome(); break;
             case PRIVACY: initPrivacy(); break;
+            case MY_VOICE: initMyVoice(); break;
             case KEY: initKey(); break;
             case LANGUAGE: initLanguage(); break;
             case FINISH: initFinish(); break;
@@ -91,12 +94,14 @@ public class SetupScreen extends LayoutScreen {
         gap(2);
         text("Players who haven't agreed themselves are never translated: you hear them normally and nothing of "
             + "theirs is sent anywhere. Only you hear the translation.", WHITE);
+        gap(2);
+        text("Optional: allow other players with this mod to translate your own voice (off unless you switch it on).", WHITE);
         gap(6);
         text("You need:", GOLD);
         requirement("Simple Voice Chat", "voicechat");
         requirement("Gemini Live Library", "gemini_live_lib");
         text("  • Simple Voice Chat set up in game (press V once), or it plays no voices", WHITE);
-        text("  • a server running this mod too (it asks each player for their own consent)", WHITE);
+        text("  • a server running this mod too; speakers need the mod and \"My voice\" switched on", WHITE);
         text("  • your own Gemini API key from Google AI Studio (setup shows how)", WHITE);
         bottomButtons(
             Component.literal("Skip for now"), (Button.OnPress) b -> skip(),
@@ -116,12 +121,12 @@ public class SetupScreen extends LayoutScreen {
         text(Component.literal("⚠ Privacy: voices are sent to Google, only with the speaker's consent")
             .withStyle(ChatFormatting.BOLD), GOLD);
         gap(4);
-        text("While translation is on, the voice chat audio of players who opted in themselves (with "
-            + "/voicetranslate consent on the server) is sent to Google's Gemini API with your API key. Google's "
-            + "terms for your key apply; on the free tier Google may use the audio to improve its products.", WHITE);
+        text("While translation is on, the voice chat audio of players who have this mod and switched on \"My voice\" "
+            + "themselves is sent to Google's Gemini API with your API key. Google's terms for your key apply; on the "
+            + "free tier Google may use the audio to improve its products.", WHITE);
         gap(2);
-        text("You can't agree for anyone else. Players who haven't opted in, or withdraw, are never sent; on servers "
-            + "without this mod nobody is translated.", WHITE);
+        text("You can't agree for anyone else, and this checkbox doesn't share your own voice. Players without the "
+            + "mod or with My voice off are never sent; on servers without this mod nobody is translated.", WHITE);
         gap(2);
         text("Nothing is sent until you switch translation on at the end of setup. Switch it off any time: "
             + "Mods > Live Voice Chat Translate > Config.", GRAY);
@@ -138,10 +143,42 @@ public class SetupScreen extends LayoutScreen {
             Component.literal("Next"), (Button.OnPress) b -> {
                 config.setPrivacyAccepted(true);
                 save();
-                minecraft.setScreen(go(Page.KEY));
+                minecraft.setScreen(go(Page.MY_VOICE));
             });
         nextButton = buttons.get(2);
         nextButton.active = privacyChecked;
+    }
+
+    /** The player's own, optional consent for their own voice. Off unless they switch it on here or in settings. */
+    private void initMyVoice() {
+        text(Component.literal("My voice (optional)").withStyle(ChatFormatting.BOLD), AQUA);
+        gap(2);
+        for (String line : ConsentNotice.TEXT) {
+            text(line, WHITE);
+            gap(1);
+        }
+        gap(3);
+        Button[] toggle = new Button[1];
+        toggle[0] = rowButton(myVoiceLabel(), b -> {
+            config.setSharingMyVoice(!config.isSharingMyVoice());
+            save();
+            MyVoice.report();
+            toggle[0].setMessage(myVoiceLabel());
+        }, null);
+        text("Off by default. Not needed to translate others.", GRAY);
+        if (config.isSetupCompleted()) {
+            // Opened from the settings screen.
+            bottomButtons(Component.literal("Done"), (Button.OnPress) b -> minecraft.setScreen(parent));
+            return;
+        }
+        bottomButtons(
+            Component.literal("Back"), (Button.OnPress) b -> minecraft.setScreen(go(Page.PRIVACY)),
+            Component.literal("Skip for now"), (Button.OnPress) b -> skip(),
+            Component.literal("Next"), (Button.OnPress) b -> minecraft.setScreen(go(Page.KEY)));
+    }
+
+    private Component myVoiceLabel() {
+        return Component.literal((config.isSharingMyVoice() ? "[✔] " : "[  ] ") + "Let other players with this mod translate my voice");
     }
 
     private Component privacyLabel() {
@@ -184,7 +221,7 @@ public class SetupScreen extends LayoutScreen {
             "Connects to Gemini once to check the key. Sends no audio.");
         statusY = cursorY;
         List<Button> buttons = bottomButtons(
-            Component.literal("Back"), (Button.OnPress) b -> { storeKey(); minecraft.setScreen(go(Page.PRIVACY)); },
+            Component.literal("Back"), (Button.OnPress) b -> { storeKey(); minecraft.setScreen(go(Page.MY_VOICE)); },
             Component.literal("Skip for now"), (Button.OnPress) b -> { storeKey(); skip(); },
             Component.literal("Next"), (Button.OnPress) b -> { storeKey(); minecraft.setScreen(go(Page.LANGUAGE)); });
         nextButton = buttons.get(2);
@@ -279,6 +316,7 @@ public class SetupScreen extends LayoutScreen {
         boolean keyOk = testResult != null && testResult.ok() && config.getApiKey().equals(testedKey);
         text("Summary", GOLD);
         text("  Language: " + Languages.label(config.getTargetLanguage(game)), WHITE);
+        text("  My voice: " + (config.isSharingMyVoice() ? "others with the mod may translate it" : "not translated"), WHITE);
         if (!config.hasApiKey()) {
             text("  API key: missing. Go back and add one.", RED);
         } else if (keyOk) {

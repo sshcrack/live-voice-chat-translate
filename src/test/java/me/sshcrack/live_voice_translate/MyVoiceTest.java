@@ -1,0 +1,95 @@
+package me.sshcrack.live_voice_translate;
+
+import me.sshcrack.live_voice_translate.consent.ConsentNotice;
+import me.sshcrack.live_voice_translate.consent.MyVoice;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Properties;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** The speaker's own "My voice" switch: off by default, reported once per connection, revocable by the server. */
+class MyVoiceTest {
+
+    @TempDir
+    Path dir;
+    private ModConfig config;
+    private final List<String> sent = new ArrayList<>();
+    private boolean serverHasChannel = true;
+
+    @BeforeEach
+    void setUp() {
+        config = ModConfig.fromProperties(dir.resolve("c.properties"), new Properties(), "");
+        MyVoice.config = () -> config;
+        MyVoice.sender = (protocol, notice, on) -> {
+            if (!serverHasChannel) return false;
+            sent.add(protocol + "/" + notice + "/" + on);
+            return true;
+        };
+        MyVoice.onConnectionReset();
+    }
+
+    @AfterEach
+    void tearDown() {
+        MyVoice.config = ModConfig::get;
+        MyVoice.sender = (protocol, notice, on) -> false;
+    }
+
+    @Test
+    void offByDefaultAndListenerSettingsNeverTurnItOn() {
+        assertFalse(config.isSharingMyVoice());
+        config.setPrivacyAccepted(true);
+        config.setEnabled(true);
+        assertFalse(config.isSharingMyVoice(), "the listener's acknowledgement is not speaker consent");
+    }
+
+    @Test
+    void reportedOnceWhenTheServerListArrivesThenOnChanges() {
+        config.setSharingMyVoice(true);
+        MyVoice.onServerList();
+        MyVoice.onServerList();
+        assertEquals(1, sent.size());
+        assertEquals(ConsentNotice.PROTOCOL + "/" + ConsentNotice.VERSION + "/true", sent.get(0));
+        config.setSharingMyVoice(false);
+        MyVoice.report();
+        assertEquals(ConsentNotice.PROTOCOL + "/" + ConsentNotice.VERSION + "/false", sent.get(1));
+        MyVoice.onConnectionReset(); // new server
+        MyVoice.onServerList();
+        assertEquals(3, sent.size());
+    }
+
+    @Test
+    void notReportedWithoutTheModChannel() {
+        serverHasChannel = false;
+        config.setSharingMyVoice(true);
+        assertFalse(MyVoice.report());
+        assertTrue(sent.isEmpty());
+    }
+
+    @Test
+    void consentForAnOlderNoticeDoesNotCount() throws Exception {
+        Properties props = new Properties();
+        props.setProperty("shareMyVoice", "true");
+        props.setProperty("shareMyVoiceNotice", String.valueOf(ConsentNotice.VERSION - 1));
+        ModConfig old = ModConfig.fromProperties(dir.resolve("o.properties"), props, "");
+        assertFalse(old.isSharingMyVoice());
+        props.setProperty("shareMyVoiceNotice", "garbage");
+        assertFalse(ModConfig.fromProperties(dir.resolve("o.properties"), props, "").isSharingMyVoice());
+    }
+
+    @Test
+    void switchSurvivesSaveAndServerRevocationTurnsItOff() throws Exception {
+        config.setSharingMyVoice(true);
+        config.save();
+        assertTrue(ModConfig.loadFrom(dir.resolve("c.properties"), "").isSharingMyVoice());
+        MyVoice.onServerRevoked();
+        assertFalse(config.isSharingMyVoice());
+        assertFalse(ModConfig.loadFrom(dir.resolve("c.properties"), "").isSharingMyVoice());
+    }
+}

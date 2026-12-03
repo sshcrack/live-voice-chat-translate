@@ -5,45 +5,38 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The speaker consent notice and the protocol that carries consent from the server to listeners.
+ * The speaker consent notice and the protocol that carries consent.
  * <p>
- * A player's voice is only ever sent to Gemini after that player personally accepted this notice on the server
- * (see {@link ConsentStore}). Changing what the notice says means raising {@link #VERSION}: consents given to an
- * older version stop counting until the player accepts the new one.
+ * A player's voice is only ever sent to Gemini while that player is connected with this mod and has switched on
+ * "My voice" in the mod's own setup or settings: their client tells the server over the mod's channel, the server
+ * lists them for listeners for that connection only (see {@link ConsentSessions}). Commands can explain or revoke,
+ * never grant. Changing what the notice says means raising {@link #VERSION}: a switch turned on for an older notice
+ * stops counting until the player turns it on again.
  */
 public final class ConsentNotice {
 
-    /** Wire format of the server-to-client consent list. Clients ignore any other protocol (fail closed). */
-    public static final int PROTOCOL = 1;
+    /** Wire format of the consent messages. Anything else is rejected (fail closed). */
+    public static final int PROTOCOL = 2;
     /** Version of the notice text below. */
-    public static final int VERSION = 1;
-    /** Root command; players run {@code /voicetranslate consent} to read the notice and decide. */
+    public static final int VERSION = 2;
+    /** Root command: {@code /voicetranslate consent} explains, {@code ... withdraw} revokes. */
     public static final String COMMAND = "voicetranslate";
     /** Upper bound for the consent list a client accepts in one message. */
     public static final int MAX_IDS = 10_000;
 
-    /** The notice a speaker reads before opting in. */
+    /** The notice a speaker reads before switching on "My voice". */
     public static final List<String> TEXT = Collections.unmodifiableList(Arrays.asList(
-        "Live Voice Chat Translate: let other players translate your voice? (notice v" + VERSION + ")",
-        "If you agree, players on this server who use Live Voice Chat Translate send your Simple Voice Chat audio to "
-            + "Google's Gemini API, using their own API key, and hear a translation. Nobody else hears it.",
-        "Google processes your voice under the terms of that player's API key. On Gemini's free tier, Google may use "
-            + "the audio to improve its products. The mod itself stores no recordings.",
-        "This applies on this server only, to your own voice only, until you withdraw. Nobody can agree for you.",
-        "Withdraw any time with /" + COMMAND + " consent withdraw: translation of your voice stops right away. "
-            + "Audio already sent can't be recalled.",
-        "Without your consent your voice is never sent to Gemini by this mod."
+        "If you switch this on, other players on the same server who use Live Voice Chat Translate send your "
+            + "Simple Voice Chat audio to Google's Gemini API with their own API key, and hear a translation.",
+        "Google processes your voice under the terms of that player's key; on Gemini's free tier Google may use it "
+            + "to improve its products. The mod stores no recordings.",
+        "Only your own voice, only while you are connected with this mod and the switch is on. Nobody can switch "
+            + "it on for you, and it never applies without the mod.",
+        "Switch it off any time (My voice in the mod's settings, or /" + COMMAND + " consent withdraw): translation "
+            + "of your voice stops right away. Audio already sent can't be recalled."
     ));
 
     private ConsentNotice() {
-    }
-
-    public static String acceptCommand() {
-        return "/" + COMMAND + " consent accept " + VERSION;
-    }
-
-    public static String declineCommand() {
-        return "/" + COMMAND + " consent decline";
     }
 
     public static String withdrawCommand() {

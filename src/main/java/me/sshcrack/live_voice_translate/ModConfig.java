@@ -1,6 +1,7 @@
 package me.sshcrack.live_voice_translate;
 
 import me.sshcrack.gemini_live_lib.GeminiLiveModels;
+import me.sshcrack.live_voice_translate.consent.ConsentNotice;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -42,6 +43,9 @@ public class ModConfig {
     private int maxWebSockets = MAX_WEB_SOCKETS_CAP;
     private float originalAudioVolume = DEFAULT_ORIGINAL_VOLUME;
     private boolean repeatSameLanguage = true;
+    /** The player's own consent for their own voice ("My voice"), and the notice version it was given for. */
+    private boolean shareMyVoice;
+    private int shareMyVoiceNotice;
 
     ModConfig(Path path, String envApiKey) {
         this.path = path;
@@ -86,6 +90,12 @@ public class ModConfig {
         c.setupCompleted = bool(props, "setupCompleted", false);
         c.setupSkipped = bool(props, "setupSkipped", false);
         c.repeatSameLanguage = bool(props, "repeatSameLanguage", true);
+        c.shareMyVoice = bool(props, "shareMyVoice", false);
+        try {
+            c.shareMyVoiceNotice = Integer.parseInt(props.getProperty("shareMyVoiceNotice", "0").trim());
+        } catch (NumberFormatException e) {
+            c.shareMyVoice = false;
+        }
         try {
             c.setMaxWebSockets(Integer.parseInt(props.getProperty("maxWebSockets", String.valueOf(MAX_WEB_SOCKETS_CAP)).trim()));
         } catch (NumberFormatException e) {
@@ -147,6 +157,8 @@ public class ModConfig {
         props.setProperty("maxWebSockets", String.valueOf(maxWebSockets));
         props.setProperty("originalAudioVolume", String.valueOf(originalAudioVolume));
         props.setProperty("repeatSameLanguage", String.valueOf(repeatSameLanguage));
+        props.setProperty("shareMyVoice", String.valueOf(shareMyVoice));
+        props.setProperty("shareMyVoiceNotice", String.valueOf(shareMyVoiceNotice));
 
         Path dir = path.toAbsolutePath().getParent();
         Files.createDirectories(dir);
@@ -276,6 +288,20 @@ public class ModConfig {
 
     public void setRepeatSameLanguage(boolean repeatSameLanguage) {
         this.repeatSameLanguage = repeatSameLanguage;
+    }
+
+    /**
+     * Whether the player switched on "My voice" (other players with the mod may translate their own voice) for the
+     * current notice. Off by default; a switch given for an older notice doesn't count.
+     */
+    public boolean isSharingMyVoice() {
+        return shareMyVoice && shareMyVoiceNotice == ConsentNotice.VERSION;
+    }
+
+    /** Only the player's own "My voice" switch calls this. */
+    public void setSharingMyVoice(boolean on) {
+        this.shareMyVoice = on;
+        this.shareMyVoiceNotice = on ? ConsentNotice.VERSION : 0;
     }
 
     /** Masks a key for display: only the last four characters stay visible. */

@@ -26,7 +26,7 @@ import java.util.concurrent.TimeUnit;
  * <p>
  * Consent: the recording is sent under its own channel id, which never appears in a server's consent list, so it is
  * not translated. With {@code -Dlive_voice_translate.testSpeaker.as=self} it is sent under the receiving player's own
- * id instead, so it is translated only after that player opted in themselves ({@code /voicetranslate consent}).
+ * id instead, so it is translated only while that player's own mod client has "My voice" switched on.
  * Use only synthetic recordings or recordings of people who agreed.
  */
 public final class TestSpeaker {

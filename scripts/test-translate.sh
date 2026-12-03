@@ -239,8 +239,9 @@ echo "  1. Finish the Live Voice Chat Translate setup (the key comes from GEMINI
 echo "     and Simple Voice Chat's own setup (press V)."
 echo "  2. Open a singleplayer world: ~5 s after voice chat connects, the integrated server"
 echo "     plays $(basename "$TEST_WAV") to you under your own player id."
-echo "  3. It is only translated after you opt in yourself: /voicetranslate consent accept 1"
-echo "     (withdraw: /voicetranslate consent withdraw). Rejoin the world to replay it."
+echo "  3. It is only translated after you switch on \"My voice\" yourself (Mods > Live Voice"
+echo "     Chat Translate > Config > My voice; off again there or with /voicetranslate consent"
+echo "     withdraw). Rejoin the world to replay it."
 echo "  Use only synthetic speech or recordings of people who agreed to this use."
 echo ""
 

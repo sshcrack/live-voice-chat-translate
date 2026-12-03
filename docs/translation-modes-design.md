@@ -113,10 +113,14 @@ player accepts the privacy notice and switches it on in the setup screen) and ha
 locational and group (static) voice packets.
 
 Speaker consent gate (release blocker, implemented): the client can't know on its own whether a speaker agreed,
-so the server side of the same mod is required. Each player opts in for their own voice with
-`/voicetranslate consent accept <notice version>` (clickable from the notice, works from vanilla clients); the
-server stores the decision per world (`ConsentStore`) and sends the list of consenting UUIDs to clients over an
-optional custom payload (`consent_list`, protocol 1, notice v1). `TranslationManager` checks
+so the server side of the same mod is required. Consent v2: a speaker opts in only with the "My voice" switch in
+their own mod (setup page or Config, default off, `ModConfig.shareMyVoice` plus the notice version it was turned
+on for). Their client (`MyVoice`) reports it on every connection over an optional serverbound payload
+(`consent_state`: protocol, notice version, on/off); the server keeps it in memory for that connection only
+(`ConsentSessions`, cleared on join, leave and server stop; nothing on disk) and sends the list of consenting
+UUIDs to clients with the mod (`consent_list`, protocol 2, notice v2). Commands only explain and withdraw;
+`accept` is refused, so a client without the mod can never be listed. Withdrawal by command also tells the
+speaker's client to switch off (`consent_revoked`). `TranslationManager` checks
 `SpeakerConsent.allows(senderId)` before touching a frame; no list, an unknown protocol/notice version, an
 offline-mode server or leaving the server means nobody. A list without a speaker closes their session at once and
 drops unsent and unplayed audio. Plugin channels (random ids) are never in the list, so they are not translated.

@@ -3,9 +3,10 @@
 Hear other players' Simple Voice Chat voices translated into your language, using the Gemini Live API
 (`gemini-4-live-translate` by default). Only you hear the translation, nothing changes for others.
 
-**Only players who opted in themselves are ever translated.** The server must run this mod too: it records each
-player's own decision (`/voicetranslate consent`) and tells clients who agreed. Everyone else, and everyone on
-servers without the mod or in offline mode, is never sent to Google. See [Speaker consent](#speaker-consent).
+**Only players who use this mod themselves and switched on "My voice" are ever translated.** The server must
+run this mod too: each speaker's own mod client tells it, on their current connection, and the server tells
+listeners who that is. Players without the mod, with "My voice" off, and everyone on servers without the mod or
+in offline mode, are never sent to Google. See [Speaker consent](#speaker-consent).
 
 Design notes for future server-side and per-player modes (not implemented):
 [docs/translation-modes-design.md](docs/translation-modes-design.md).
@@ -38,39 +39,46 @@ and the setup screens exist only for 1.20.1-1.21.1 (Fabric would also need Mod M
 3. Translation stays **off** until you switch it on at the end of setup or in the settings. Nothing is sent to
    Google before that, except the optional "Test key" check, which sends no audio.
 4. Join a server running this mod where Simple Voice Chat is connected (finish Simple Voice Chat's own setup
-   with V first). When a player who opted in talks, their voice gets quieter and you hear the translation ~2 s
+   with V first). When a player who switched on "My voice" talks, their voice gets quieter and you hear the translation ~2 s
    later from where they stand. Up to 3 speakers are translated at once (Advanced settings); others sound normal
-   until a slot frees. Players who did not opt in always sound normal.
+   until a slot frees. Everyone else always sounds normal.
 
-**Privacy:** while translation is on, the voice audio of players who personally opted in on that server is sent
-to Google's Gemini API with your key; Google's terms for your key apply (on the free tier Google may use it to
-improve its products). Nobody else's audio is sent, buffered or stored, and your own voice is only translated by
-others if you opt in yourself.
+**Privacy:** while translation is on, the voice audio of players who are connected with this mod and have
+switched on "My voice" themselves is sent to Google's Gemini API with your key; Google's terms for your key apply
+(on the free tier Google may use it to improve its products). Nobody else's audio is sent, buffered or stored.
+Your own voice is only translated by others if you switch on "My voice" yourself (optional, off by default).
 
 ## Speaker consent
 
-- Each player decides for their own voice only, per server: `/voicetranslate consent` shows the notice (what is
-  sent, to whom, scope, how to withdraw) with clickable **[I agree: translate my voice]** and **[No thanks]**.
-  This works from any client, including ones without this mod. With the mod, Config > "My voice" opens it too.
-- `/voicetranslate consent withdraw` stops it at once: the server sends the new list to everyone immediately,
+- "My voice" is a switch in the speaker's own mod: an optional page in the first-run setup and a button in
+  Config. It is **off by default** and not needed to translate others. Turning it on shows what is sent, to whom
+  and how to stop it. Checking the privacy box as a listener never turns it on.
+- It counts only while the speaker is connected **with this mod**: their client reports the switch to the server
+  over the mod's own channel on that connection, and the server lists them for listeners. Nothing is stored on
+  the server; logging out, changing server, or rejoining without the mod ends it, and on every new connection
+  only the client's own report counts again.
+- Commands can't switch it on. `/voicetranslate consent` explains and shows the status,
+  `/voicetranslate consent withdraw` revokes (and switches the speaker's own client off).
+  `/voicetranslate consent accept` from any client, with or without the mod, is refused and logged.
+- Withdrawing (in Config or by command) takes effect at once: the server sends the new list to everyone,
   listeners close that speaker's Gemini session and drop their unsent and untranslated audio. Audio already sent
-  can't be recalled. `/voicetranslate consent status` shows the current choice.
-- The notice is versioned (currently v1). If its text changes, earlier consents stop counting until the player
-  agrees again. Nobody can agree for anyone else: the commands only act on the player running them, and the
-  listener's own privacy checkbox only covers their own use.
+  can't be recalled.
+- The notice is versioned (currently v2) and the protocol too (2). A switch turned on for an older notice, or a
+  client or server of a different version, counts as off until the speaker turns it on again with matching
+  versions.
 - Fail closed: no list from the server (server without the mod, or a different protocol or notice version),
-  offline-mode servers (identities not verified), leaving a server, or an unreadable consent file all mean
-  nobody is translated. A speaker's audio is checked against the list before it is buffered or sent.
-- Trust: the server is the authority on who is who (Mojang-authenticated in online mode) and on who agreed.
-  This protects players from honest listeners and servers; it can't stop a modified client or a malicious server,
-  which can already record voice chat without this mod.
+  offline-mode servers (identities not verified), not connected, or a speaker not in the current list all mean
+  that speaker is not translated. A speaker's audio is checked against the list before it is buffered or sent.
+- Trust: the server is the authority on who is who (Mojang-authenticated in online mode). This protects players
+  from honest listeners and servers; it can't stop a modified client or a malicious server, which can already
+  record voice chat without this mod.
 
 ## For server owners
 
 Install Simple Voice Chat, Gemini Live Library and this mod on the server (online mode). The server makes no
-Gemini calls and needs no API key. It stores only each player's own decision (UUID, accepted/declined, notice
-version, time) in `<world>/live_voice_translate_consent.properties`. Players who haven't decided get one chat line
-on join pointing to the notice. Behind a proxy that runs backends in offline mode, consent is unavailable.
+Gemini calls, needs no API key and stores nothing about consent: it only keeps, in memory, which connected
+players' mod clients have "My voice" switched on. On offline-mode servers, and behind a proxy that runs backends
+in offline mode, nobody is translated.
 
 Status and errors (bad key, quota, network, unsupported language) show in the settings screen and in chat.
 After a key, model or language error, translation pauses until you change the setting.
@@ -110,8 +118,12 @@ repeatSameLanguage=true
 - In-game test without a second player: start the client with `-Dlive_voice_translate.testSpeaker=<48 kHz mono
   wav>` (or env `LIVE_VOICE_TRANSLATE_TEST_SPEAKER`); the integrated server plays it to you ~5 s after voice chat
   connects, like another player talking. It is never translated unless you add
-  `-Dlive_voice_translate.testSpeaker.as=self` (sent under your own player id) and opt in yourself with
-  `/voicetranslate consent accept 1`. Use only synthetic speech or recordings of people who agreed.
+  `-Dlive_voice_translate.testSpeaker.as=self` (sent under your own player id) and switch on "My voice" in your
+  own Config. Use only synthetic speech or recordings of people who agreed.
+- Test-only switches (never on a real server or client): `-Dlive_voice_translate.test.trustOfflineIdentities=true`
+  on a dedicated server treats offline-mode identities as verified, for local multi-client tests;
+  `-Dlive_voice_translate.test.consentProtocol=<n>` makes a client report a different protocol, to test the
+  mismatch path.
   `scripts/test-translate.sh` sets this up for the dev client.
 
 ---
