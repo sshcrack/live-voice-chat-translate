@@ -44,6 +44,35 @@ jobs:
           fi
           echo "✓ Tag matches version."
 
+      - name: Check publishing settings before building
+        # Fails before anything is built or published, so a tag never leaves a half-finished release. Fix the
+        # settings, then re-run this workflow run. Only checks that values are present; never prints them.
+        env:
+          MODS_ENABLE: ${{ vars.PUB_MODS_ENABLE }}
+          DRY_RUN: ${{ vars.PUB_DRY_RUN }}
+          MODRINTH_STAGING: ${{ vars.PUB_MODRINTH_STAGING }}
+          MODRINTH_PROJECT_ID: ${{ vars.PUB_MODRINTH_PROJECT_ID }}
+          CURSEFORGE_PROJECT_ID: ${{ vars.PUB_CURSEFORGE_PROJECT_ID }}
+          HAS_MODRINTH_TOKEN: ${{ secrets.PUB_MODRINTH_TOKEN != '' }}
+          HAS_CURSEFORGE_TOKEN: ${{ secrets.PUB_CURSEFORGE_TOKEN != '' }}
+        run: |
+          if [[ "$MODS_ENABLE" != "true" || "$DRY_RUN" == "true" ]]; then
+            echo "Platform publishing is off or a dry run; nothing to check."
+            exit 0
+          fi
+          missing=()
+          [[ -n "$MODRINTH_PROJECT_ID" ]] || missing+=("variable PUB_MODRINTH_PROJECT_ID")
+          [[ "$HAS_MODRINTH_TOKEN" == "true" ]] || missing+=("secret PUB_MODRINTH_TOKEN")
+          if [[ "$MODRINTH_STAGING" != "true" ]]; then
+            [[ -n "$CURSEFORGE_PROJECT_ID" ]] || missing+=("variable PUB_CURSEFORGE_PROJECT_ID")
+            [[ "$HAS_CURSEFORGE_TOKEN" == "true" ]] || missing+=("secret PUB_CURSEFORGE_TOKEN")
+          fi
+          if (( ${#missing[@]} )); then
+            printf '::error::Missing release setting: %s\n' "${missing[@]}"
+            exit 1
+          fi
+          echo "✓ Publishing settings present."
+
   build:
     needs: validate
     uses: ./.github/workflows/build_reusable.yml
@@ -103,7 +132,8 @@ jobs:
   github-release:
     name: Release to GitHub
     runs-on: ubuntu-latest
-    needs: prepare
+    # Only after the platform upload succeeded, so a failed upload never leaves a GitHub-only release.
+    needs: [prepare, platform-release]
     if: needs.prepare.outputs.publish_github == 'true'
     permissions:
       contents: write
@@ -160,7 +190,6 @@ jobs:
     name: Release to Platforms
     runs-on: ubuntu-latest
     needs: prepare
-    continue-on-error: true
 
     env:
       MOD_IS_RELEASE: true
