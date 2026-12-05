@@ -44,6 +44,8 @@ public class PlayerTranslateSession implements TranslateConnection.Listener {
     private final AtomicInteger queuedFrameCount = new AtomicInteger();
     private volatile long lastAudioTimestamp;
     private short[] pendingAudio = new short[0];
+    /** This speaker's 48 to 16 kHz filter state. */
+    private final AudioResampler.Decimator decimator = new AudioResampler.Decimator();
 
     /** Connection that receives new audio once ready. */
     private TranslateConnection current;
@@ -98,7 +100,7 @@ public class PlayerTranslateSession implements TranslateConnection.Listener {
                 pendingAudio = new short[0];
                 return;
             }
-            short[] pcm16k = AudioResampler.resample(pcm48k, 48000, 16000);
+            short[] pcm16k = decimator.process(pcm48k);
             short[] joined = new short[pendingAudio.length + pcm16k.length];
             System.arraycopy(pendingAudio, 0, joined, 0, pendingAudio.length);
             System.arraycopy(pcm16k, 0, joined, pendingAudio.length, pcm16k.length);

@@ -2,6 +2,53 @@ package me.sshcrack.live_voice_translate;
 
 public class AudioResampler {
 
+    /**
+     * 48 kHz to 16 kHz for one continuous stream (e.g. one speaker): a low-pass filter first, so sound above 8 kHz
+     * (voice chat is full band) doesn't fold into the speech band, then every third sample. Keeps its state between
+     * frames, so a stream fed in 20 ms pieces comes out exactly as if processed at once.
+     */
+    public static final class Decimator {
+        private static final int FACTOR = 3;
+        private static final double[] TAPS = lowPass(63, 7000.0 / 48000.0);
+        private final double[] history = new double[TAPS.length - 1];
+        /** Index in the next input of the next sample that produces an output. */
+        private int phase;
+
+        public short[] process(short[] in) {
+            int h = history.length;
+            double[] buf = new double[h + in.length];
+            System.arraycopy(history, 0, buf, 0, h);
+            for (int i = 0; i < in.length; i++) buf[h + i] = in[i];
+            int count = in.length > phase ? (in.length - phase + FACTOR - 1) / FACTOR : 0;
+            short[] out = new short[count];
+            for (int o = 0; o < count; o++) {
+                int idx = h + phase + o * FACTOR;
+                double sum = 0;
+                for (int k = 0; k < TAPS.length; k++) sum += TAPS[k] * buf[idx - k];
+                out[o] = (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, Math.round(sum)));
+            }
+            phase = phase + count * FACTOR - in.length;
+            System.arraycopy(buf, buf.length - h, history, 0, h);
+            return out;
+        }
+
+        /** Windowed-sinc (Blackman) low-pass, cutoff as a fraction of the sample rate, unity gain. */
+        private static double[] lowPass(int taps, double cutoff) {
+            double[] t = new double[taps];
+            int m = taps - 1;
+            double sum = 0;
+            for (int i = 0; i < taps; i++) {
+                double x = i - m / 2.0;
+                double sinc = x == 0 ? 2 * cutoff : Math.sin(2 * Math.PI * cutoff * x) / (Math.PI * x);
+                double w = 0.42 - 0.5 * Math.cos(2 * Math.PI * i / m) + 0.08 * Math.cos(4 * Math.PI * i / m);
+                t[i] = sinc * w;
+                sum += t[i];
+            }
+            for (int i = 0; i < taps; i++) t[i] /= sum;
+            return t;
+        }
+    }
+
     public static short[] resample(short[] input, int fromHz, int toHz) {
         if (fromHz == toHz) {
             return input;
