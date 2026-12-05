@@ -70,6 +70,11 @@ public class SetupScreen extends LayoutScreen {
         return ModConfig.get();
     }
 
+    @Override
+    protected boolean onboardingStyle() {
+        return true;
+    }
+
     private SetupScreen go(Page target) {
         return new SetupScreen(parent, target, target == Page.KEY ? keyDraft : null);
     }
@@ -333,8 +338,8 @@ public class SetupScreen extends LayoutScreen {
         text("  • Up to " + config.getMaxWebSockets() + " players are translated at once; others sound normal until a slot frees up.", WHITE);
         text("  • Players who didn't opt in sound normal and are never sent to Google.", WHITE);
         gap(4);
-        text("Change this later: Mods > Live Voice Chat Translate > Config.", GRAY);
-        cursorY = height - 52;
+        text("Change this later: press V and click the globe, or Mods > Live Voice Chat Translate > Config.", GRAY);
+        cursorY = buttonsY() - 24;
         boolean wasOn = config.isEnabled();
         Button on = rowButton(Component.literal(wasOn ? "Finish, keep translation on" : "Switch translation on")
             .withStyle(ChatFormatting.GREEN), b -> finish(true), null);

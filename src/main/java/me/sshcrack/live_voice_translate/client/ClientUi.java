@@ -115,6 +115,10 @@ public final class ClientUi {
         }
     }
 
+    /**
+     * Opens the setup the first time the player is in game with no screen open, after Simple Voice Chat's own
+     * onboarding (which runs when joining) has finished, so the two setups follow each other.
+     */
     private static void startFirstRunWatcher() {
         Thread thread = new Thread(() -> {
             try {
@@ -122,20 +126,28 @@ public final class ClientUi {
                     Thread.sleep(500);
                     if (!ModConfig.get().shouldShowFirstRun()) return;
                     Minecraft mc = Minecraft.getInstance();
-                    if (mc.screen instanceof net.minecraft.client.gui.screens.TitleScreen) {
+                    if (mc.player == null || mc.screen != null || voiceChatOnboarding()) continue;
+                    mc.execute(() -> {
+                        if (firstRunShown || mc.player == null || mc.screen != null || voiceChatOnboarding()) return;
                         firstRunShown = true;
-                        mc.execute(() -> {
-                            if (mc.screen instanceof net.minecraft.client.gui.screens.TitleScreen) {
-                                LiveVoiceTranslate.LOGGER.info("Opening first-run setup");
-                                Screens.openSetup(mc.screen);
-                            }
-                        });
-                    }
+                        LiveVoiceTranslate.LOGGER.info("Opening first-run setup");
+                        Screens.openSetup(null);
+                    });
                 }
             } catch (InterruptedException ignored) {
             }
         }, "LiveVoiceTranslate-FirstRun");
         thread.setDaemon(true);
         thread.start();
+    }
+
+    /** Whether Simple Voice Chat's onboarding is still due; false if that can't be read. */
+    private static boolean voiceChatOnboarding() {
+        try {
+            Object due = Class.forName("de.maxhenkel.voicechat.gui.onboarding.OnboardingManager").getMethod("isOnboarding").invoke(null);
+            return Boolean.TRUE.equals(due);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            return false;
+        }
     }
 }

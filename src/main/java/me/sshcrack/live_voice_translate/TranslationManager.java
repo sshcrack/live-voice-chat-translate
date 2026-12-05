@@ -532,6 +532,19 @@ public class TranslationManager {
         return voiceChatConnected;
     }
 
+    /** Whether this speaker's voice would be translated for this player right now (translation on and consent). */
+    public boolean wouldTranslate(UUID speaker) {
+        return settings.active && voiceChatConnected && consent.allows(speaker);
+    }
+
+    /** Whether a translation of this speaker is running now (connected, not waiting for a slot). */
+    public boolean isTranslating(UUID speaker) {
+        synchronized (lock) {
+            Speaker s = speakers.get(speaker);
+            return s != null && !s.queued && s.session.isConnected();
+        }
+    }
+
     public void shutdown() {
         closeAll();
         scheduler.shutdownNow();

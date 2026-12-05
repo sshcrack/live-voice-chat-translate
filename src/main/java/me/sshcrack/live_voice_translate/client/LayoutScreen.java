@@ -12,7 +12,11 @@ import net.minecraft.util.FormattedCharSequence;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Base for this mod's screens: a centered column of wrapped text and widgets, buttons at the bottom. */
+/**
+ * Base for this mod's screens: a centered column of wrapped text and widgets, buttons at the bottom. With
+ * {@link #onboardingStyle()} the layout follows Simple Voice Chat's onboarding screens (title 20 px from the top,
+ * centered text, Back/Next row 20 px above the bottom), so the two setups feel like one.
+ */
 abstract class LayoutScreen extends Screen {
 
     static final int WHITE = 0xFFFFFF;
@@ -44,8 +48,21 @@ abstract class LayoutScreen extends Screen {
         this.parent = parent;
     }
 
+    /** Simple Voice Chat onboarding look; used by the setup pages. */
+    protected boolean onboardingStyle() {
+        return false;
+    }
+
     protected int columnWidth() {
         return Math.min(width - 24, 400);
+    }
+
+    private int titleY() {
+        return onboardingStyle() ? 20 : 8;
+    }
+
+    protected int buttonsY() {
+        return onboardingStyle() ? height - 40 : height - 26;
     }
 
     protected int left() {
@@ -55,13 +72,16 @@ abstract class LayoutScreen extends Screen {
     @Override
     protected void init() {
         lines.clear();
-        cursorY = 24;
+        cursorY = onboardingStyle() ? titleY() + 9 + 8 + 4 : 24;
     }
 
     /** Adds wrapped text at the cursor. */
     protected void text(Component text, int color) {
+        // Onboarding style centers paragraphs like Simple Voice Chat; indented list items stay left-aligned.
+        boolean center = onboardingStyle() && !text.getString().startsWith(" ");
         for (FormattedCharSequence line : font.split(text, columnWidth())) {
-            lines.add(new Line(line, left(), cursorY, color));
+            int x = center ? left() + (columnWidth() - font.width(line)) / 2 : left();
+            lines.add(new Line(line, x, cursorY, color));
             cursorY += 10;
         }
     }
@@ -93,7 +113,7 @@ abstract class LayoutScreen extends Screen {
             Component label = (Component) labelsAndActions[i * 2];
             Button.OnPress action = (Button.OnPress) labelsAndActions[i * 2 + 1];
             buttons.add(addRenderableWidget(Button.builder(label, action)
-                .bounds(left() + i * (w + gapX), height - 26, w, 20).build()));
+                .bounds(left() + i * (w + gapX), buttonsY(), w, 20).build()));
         }
         return buttons;
     }
@@ -104,7 +124,7 @@ abstract class LayoutScreen extends Screen {
         /*renderBackground(graphics);
         *///?}
         super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.drawCenteredString(font, title, width / 2, 8, WHITE);
+        graphics.drawCenteredString(font, title, width / 2, titleY(), WHITE);
         for (Line line : lines) graphics.drawString(font, line.text, line.x, line.y, line.color);
         renderExtra(graphics, mouseX, mouseY);
     }
