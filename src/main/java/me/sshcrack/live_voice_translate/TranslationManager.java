@@ -161,6 +161,7 @@ public class TranslationManager {
         consent.addListener(snapshot -> onConsentChanged());
         scheduler.scheduleAtFixedRate(this::safePump, 20, 20, TimeUnit.MILLISECONDS);
         scheduler.scheduleAtFixedRate(this::safeIdleCheck, 1, 1, TimeUnit.SECONDS);
+        scheduler.scheduleAtFixedRate(this::safeTailSilence, 100, 100, TimeUnit.MILLISECONDS);
     }
 
     public static TranslationManager get() {
@@ -402,6 +403,19 @@ public class TranslationManager {
                 speaker.channel.play(frame);
                 translatedFrames++;
             }
+        }
+    }
+
+    /** Lets each translation finish after its speaker stops talking, see {@link PlayerTranslateSession#feedTailSilence()}. */
+    private void safeTailSilence() {
+        try {
+            List<PlayerTranslateSession> sessions = new ArrayList<>();
+            synchronized (lock) {
+                for (Speaker speaker : speakers.values()) if (!speaker.queued) sessions.add(speaker.session);
+            }
+            for (PlayerTranslateSession session : sessions) session.feedTailSilence();
+        } catch (Throwable t) {
+            LiveVoiceTranslate.LOGGER.warn("[TM] Tail silence error: {}", t.toString());
         }
     }
 

@@ -67,6 +67,56 @@ class PlayerTranslateSessionTest {
     }
 
     @Test
+    void keepsSendingSilenceAfterTheSpeakerStopsSoTheLastWordsAreTranslated() {
+        session.connect();
+        FakeConnection c = connections.get(0);
+        c.becomeReady();
+        session.feedAudio(HUNDRED_MS_48K);
+        for (int i = 0; i < 2; i++) session.feedAudio(TWENTY_MS_48K); // 40 ms left over, not sent yet
+        assertEquals(1, c.sent.size());
+
+        session.feedTailSilence(); // still talking (no gap yet)
+        assertEquals(1, c.sent.size());
+
+        now.addAndGet(PlayerTranslateSession.TAIL_GAP_MS);
+        session.feedTailSilence();
+        assertEquals(2, c.sent.size(), "the left-over audio goes out, padded with silence");
+        assertEquals(PlayerTranslateSession.SEND_CHUNK_SAMPLES_16K, c.sent.get(1).length);
+
+        while (now.get() < 1_000 + PlayerTranslateSession.TAIL_GAP_MS + PlayerTranslateSession.TAIL_SILENCE_MS + 1_000) {
+            now.addAndGet(100);
+            session.feedTailSilence();
+        }
+        int silent = c.sent.size() - 1;
+        assertEquals(PlayerTranslateSession.TAIL_SILENCE_MS / 100, silent, "about TAIL_SILENCE_MS of silence in 100 ms chunks, then nothing");
+        for (short[] chunk : c.sent.subList(2, c.sent.size())) {
+            assertEquals(PlayerTranslateSession.SEND_CHUNK_SAMPLES_16K, chunk.length);
+            for (short v : chunk) assertEquals(0, v);
+        }
+        assertTrue(session.isIdle(), "silence doesn't count as the speaker talking");
+    }
+
+    @Test
+    void sendsNoSilenceAfterClose() {
+        session.connect();
+        FakeConnection c = connections.get(0);
+        c.becomeReady();
+        session.feedAudio(HUNDRED_MS_48K);
+        session.close();
+        now.addAndGet(PlayerTranslateSession.TAIL_GAP_MS + 100);
+        session.feedTailSilence();
+        assertEquals(1, c.sent.size());
+    }
+
+    @Test
+    void sendsNoSilenceBeforeAnyConnectionIsReady() {
+        session.connect();
+        now.addAndGet(PlayerTranslateSession.TAIL_GAP_MS + 100);
+        session.feedTailSilence();
+        assertTrue(connections.get(0).sent.isEmpty());
+    }
+
+    @Test
     void goAwayHandsOverWithoutDroppingAudio() {
         session.connect();
         FakeConnection first = connections.get(0);

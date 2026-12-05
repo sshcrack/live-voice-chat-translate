@@ -22,6 +22,14 @@ public class PlayerTranslateSession implements TranslateConnection.Listener {
      * after this long without input the session closes anyway. Translation lags ~2-4 s, so the tail has played.
      */
     static final long IDLE_HARD_TIMEOUT_MS = 8000;
+    /**
+     * The translate model only produces output while it receives input, so when a speaker stops (voice chat then
+     * sends nothing) the last words would never be translated. After this gap without voice packets the session
+     * sends silence instead, for {@link #TAIL_SILENCE_MS}.
+     */
+    static final long TAIL_GAP_MS = 200;
+    /** Translation lags ~2-3 s behind the speech; this much silence lets the last sentence finish. */
+    static final long TAIL_SILENCE_MS = 4000;
     /** The Live API docs recommend ~100 ms input chunks; voice chat delivers 20 ms frames. */
     static final int SEND_CHUNK_SAMPLES_16K = 1600;
     private static final int MAX_QUEUED_FRAMES = 100;
@@ -91,6 +99,24 @@ public class PlayerTranslateSession implements TranslateConnection.Listener {
             pendingAudio = new short[0];
             chunk = joined;
             // Sent under the lock, so nothing goes out once close() (e.g. on withdrawn consent) has returned.
+            target.sendAudio(chunk);
+        }
+    }
+
+    /**
+     * Called every 100 ms. Once the speaker has been quiet for {@link #TAIL_GAP_MS}, sends 100 ms of silence (the
+     * first chunk carries any left-over audio), for {@link #TAIL_SILENCE_MS}, so Gemini finishes the translation.
+     * Doesn't count as the speaker talking, and sends nothing after {@link #close()}.
+     */
+    public void feedTailSilence() {
+        long quiet = clock.getAsLong() - lastAudioTimestamp;
+        if (quiet < TAIL_GAP_MS || quiet >= TAIL_GAP_MS + TAIL_SILENCE_MS) return;
+        synchronized (this) {
+            TranslateConnection target = closed ? null : audioTarget();
+            if (target == null) return;
+            short[] chunk = new short[SEND_CHUNK_SAMPLES_16K];
+            System.arraycopy(pendingAudio, 0, chunk, 0, Math.min(pendingAudio.length, chunk.length));
+            pendingAudio = new short[0];
             target.sendAudio(chunk);
         }
     }
