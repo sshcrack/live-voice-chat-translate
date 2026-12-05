@@ -71,10 +71,10 @@ fun Project.configureModPublishing(ctx: Context) {
 		}
 
 		val jarTask = tasks.named(ctx.extension.jarTask.get()).map { it as Jar }
-		val srcJarTask = tasks.named(ctx.extension.sourcesJarTask.get()).map { it as Jar }
 
+		// Only the runtime jar goes to Modrinth and CurseForge (All Rights Reserved; the jar carries the license
+		// and the MIT notices). No sources jar is attached there.
 		file.set(jarTask.flatMap(Jar::getArchiveFile))
-		additionalFiles.from(srcJarTask.flatMap(Jar::getArchiveFile))
 		type = releaseType
 		version = ctx.fullVersion
 		changelog.set(rootProject.file("CHANGELOG.md").readText())
