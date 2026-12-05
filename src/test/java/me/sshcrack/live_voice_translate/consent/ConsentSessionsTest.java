@@ -58,4 +58,12 @@ class ConsentSessionsTest {
         sessions.clear(); // server restart
         assertTrue(sessions.list().isEmpty());
     }
+
+    @Test
+    void offlineProfilesAreRecognised() {
+        UUID offline = UUID.nameUUIDFromBytes("OfflinePlayer:Guest".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertTrue(ConsentSessions.isOfflineProfile(offline, "Guest"));
+        assertFalse(ConsentSessions.isOfflineProfile(UUID.fromString("11111111-1111-4111-8111-111111111111"), "Guest"));
+        assertFalse(ConsentSessions.isOfflineProfile(offline, "SomeoneElse"));
+    }
 }

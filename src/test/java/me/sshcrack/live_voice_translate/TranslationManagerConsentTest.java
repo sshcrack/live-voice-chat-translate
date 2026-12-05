@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class TranslationManagerConsentTest {
 
+    private static final String KEY = "AIzaUnitTestKey000000000000000000000000";
     private static final UUID ALICE = UUID.randomUUID();
     private static final UUID BOB = UUID.randomUUID();
     /** 20 ms of non-silent 48 kHz audio, as voice chat delivers it. */
@@ -41,8 +42,14 @@ class TranslationManagerConsentTest {
         return f;
     }
 
+    @org.junit.jupiter.api.AfterEach
+    void tearDown() {
+        PlayerVolume.lookup = id -> 1f;
+    }
+
     @BeforeEach
     void setUp() throws Exception {
+        PlayerVolume.lookup = id -> 1f;
         consent = newConsent();
         manager = new TranslationManager(consent);
         manager.sessionFactory = (speaker, s) -> {
@@ -57,7 +64,7 @@ class TranslationManagerConsentTest {
         props.setProperty("enabled", "true");
         props.setProperty("privacyAccepted", "true");
         props.setProperty("setupCompleted", "true");
-        manager.reload(ModConfig.fromProperties(Paths.get("unused.properties"), props, "test-key"), "en_us");
+        manager.reload(ModConfig.fromProperties(Paths.get("unused.properties"), props, KEY), "en_us");
         manager.onVoiceChatConnected(fakeApi());
     }
 
@@ -161,10 +168,75 @@ class TranslationManagerConsentTest {
         Properties props = new Properties();
         props.setProperty("enabled", "false");
         props.setProperty("privacyAccepted", "true");
-        manager.reload(ModConfig.fromProperties(Paths.get("unused.properties"), props, "test-key"), "en_us");
+        manager.reload(ModConfig.fromProperties(Paths.get("unused.properties"), props, KEY), "en_us");
         serverList(true, ALICE);
         speak(ALICE, 50);
         assertTrue(sessionsFor.isEmpty());
+    }
+
+    @Test
+    void pluginAudioIsNeverTranslatedUnderAPlayersConsent() {
+        serverList(true, ALICE);
+        // A plugin's locational channel, or an entity channel whose id isn't the entity's, using Alice's id.
+        for (int i = 0; i < 50; i++) assertNull(manager.onIncomingAudio(event(ClientReceiveSoundEvent.LocationalSound.class, ALICE, null)));
+        for (int i = 0; i < 50; i++) assertNull(manager.onIncomingAudio(event(ClientReceiveSoundEvent.EntitySound.class, ALICE, BOB)));
+        assertTrue(sessionsFor.isEmpty());
+    }
+
+    @Test
+    void playerMutedInVoiceChatIsNotTranslated() {
+        serverList(true, ALICE);
+        PlayerVolume.lookup = id -> id.equals(ALICE) ? 0f : 1f;
+        speak(ALICE, 50);
+        assertTrue(sessionsFor.isEmpty(), "muted by the listener: nothing sent");
+        PlayerVolume.lookup = id -> 0.5f;
+        speak(ALICE, 1);
+        assertEquals(1, sessionsFor.size());
+        connections.get(0).becomeReady();
+        speak(ALICE, 5);
+        PlayerVolume.lookup = id -> 0f; // muted mid-sentence
+        speak(ALICE, 1);
+        assertTrue(connections.get(0).closed);
+    }
+
+    @Test
+    void malformedKeyOpensNoConnection() {
+        Properties props = new Properties();
+        props.setProperty("enabled", "true");
+        props.setProperty("privacyAccepted", "true");
+        props.setProperty("setupCompleted", "true");
+        manager.reload(ModConfig.fromProperties(Paths.get("unused.properties"), props, "AIza key pasted with spaces"), "en_us");
+        serverList(true, ALICE);
+        speak(ALICE, 50);
+        assertTrue(sessionsFor.isEmpty());
+        assertEquals(GeminiError.Kind.INVALID_KEY, manager.status().error.kind);
+    }
+
+    @Test
+    void scalesTranslationByTheListenersVolume() {
+        short[] in = {1000, -1000, 30000};
+        assertArrayEquals(new short[]{500, -500, 15000}, TranslationManager.scale(in, 0.5f));
+        assertArrayEquals(new short[]{4000, -4000, Short.MAX_VALUE}, TranslationManager.scale(in, 4f));
+        assertSame(in, TranslationManager.scale(in, 1f));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T extends ClientReceiveSoundEvent> T event(Class<T> type, UUID id, UUID entity) {
+        short[] audio = FRAME.clone();
+        return (T) Proxy.newProxyInstance(TranslationManagerConsentTest.class.getClassLoader(), new Class<?>[]{type},
+            (proxy, method, args) -> {
+                switch (method.getName()) {
+                    case "getId": return id;
+                    case "getEntityId": return entity;
+                    case "getRawAudio": return audio;
+                    case "getDistance": return 48f;
+                    case "isWhispering": return false;
+                    case "isCancellable": case "cancel": case "isCancelled": return false;
+                    case "hashCode": return System.identityHashCode(proxy);
+                    case "equals": return proxy == args[0];
+                    default: return null;
+                }
+            });
     }
 
     private static ClientReceiveSoundEvent.StaticSound sound(UUID speaker) {

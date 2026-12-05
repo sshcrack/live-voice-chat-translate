@@ -46,6 +46,8 @@ public class ModConfig {
     /** The player's own consent for their own voice ("My voice"), and the notice version it was given for. */
     private boolean shareMyVoice;
     private int shareMyVoiceNotice;
+    /** The Minecraft account (profile id) that switched My voice on; the switch counts only for that account. */
+    private String shareMyVoiceAccount = "";
 
     ModConfig(Path path, String envApiKey) {
         this.path = path;
@@ -96,6 +98,7 @@ public class ModConfig {
         } catch (NumberFormatException e) {
             c.shareMyVoice = false;
         }
+        c.shareMyVoiceAccount = props.getProperty("shareMyVoiceAccount", "").trim();
         try {
             c.setMaxWebSockets(Integer.parseInt(props.getProperty("maxWebSockets", String.valueOf(MAX_WEB_SOCKETS_CAP)).trim()));
         } catch (NumberFormatException e) {
@@ -159,6 +162,7 @@ public class ModConfig {
         props.setProperty("repeatSameLanguage", String.valueOf(repeatSameLanguage));
         props.setProperty("shareMyVoice", String.valueOf(shareMyVoice));
         props.setProperty("shareMyVoiceNotice", String.valueOf(shareMyVoiceNotice));
+        props.setProperty("shareMyVoiceAccount", shareMyVoiceAccount);
 
         Path dir = path.toAbsolutePath().getParent();
         Files.createDirectories(dir);
@@ -290,18 +294,31 @@ public class ModConfig {
         this.repeatSameLanguage = repeatSameLanguage;
     }
 
+    /** The Minecraft account playing now (set by the client), or null. My voice is stored per account. */
+    public static volatile java.util.function.Supplier<java.util.UUID> account = () -> null;
+
     /**
      * Whether the player switched on "My voice" (other players with the mod may translate their own voice) for the
-     * current notice. Off by default; a switch given for an older notice doesn't count.
+     * current notice, with the account that is playing now. Off by default; a switch given for an older notice, by
+     * another account sharing this game folder, or saved before switches were tied to an account doesn't count.
      */
     public boolean isSharingMyVoice() {
-        return shareMyVoice && shareMyVoiceNotice == ConsentNotice.VERSION;
+        java.util.UUID now = account.get();
+        return shareMyVoice && shareMyVoiceNotice == ConsentNotice.VERSION
+            && now != null && now.toString().equals(shareMyVoiceAccount);
     }
 
-    /** Only the player's own "My voice" switch calls this. */
+    /** Only the player's own "My voice" switch calls this. On binds it to the current account (stays off without one). */
     public void setSharingMyVoice(boolean on) {
-        this.shareMyVoice = on;
-        this.shareMyVoiceNotice = on ? ConsentNotice.VERSION : 0;
+        java.util.UUID now = on ? account.get() : null;
+        this.shareMyVoice = now != null;
+        this.shareMyVoiceNotice = now != null ? ConsentNotice.VERSION : 0;
+        this.shareMyVoiceAccount = now != null ? now.toString() : "";
+    }
+
+    /** Gemini keys only use these characters; anything else is a paste error and is never sent. */
+    public static boolean isPlausibleKey(String key) {
+        return key != null && key.matches("[A-Za-z0-9_\\-]{20,100}");
     }
 
     /** Masks a key for display: only the last four characters stay visible. */

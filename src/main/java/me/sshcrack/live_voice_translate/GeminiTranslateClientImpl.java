@@ -72,6 +72,16 @@ public class GeminiTranslateClientImpl extends GeminiLiveTranslateClient impleme
         listener.onClosed(this, code, reason, remote);
     }
 
+    /**
+     * Closes at once: audio still queued for sending is dropped rather than flushed, so nothing more reaches Gemini
+     * after a withdrawal even on a stalled connection.
+     */
+    @Override
+    public void close() {
+        if (isOpen()) closeConnection(1000, "");
+        else super.close();
+    }
+
     @Override
     public boolean isReady() {
         return isOpen() && isSetupComplete();

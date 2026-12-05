@@ -97,6 +97,23 @@ class PlayerTranslateSessionTest {
     }
 
     @Test
+    void nothingIsSentOnceConsentIsGoneEvenBeforeTheSessionIsClosed() {
+        boolean[] allowed = {true};
+        session.setConsentCheck(() -> allowed[0]);
+        session.connect();
+        FakeConnection c = connections.get(0);
+        c.becomeReady();
+        session.feedAudio(HUNDRED_MS_48K);
+        session.feedAudio(TWENTY_MS_48K);
+        assertEquals(1, c.sent.size());
+        allowed[0] = false; // withdrawal published, close not yet called
+        session.feedAudio(HUNDRED_MS_48K);
+        now.addAndGet(PlayerTranslateSession.TAIL_GAP_MS);
+        session.feedTailSilence();
+        assertEquals(1, c.sent.size(), "no speech and no buffered tail after the withdrawal");
+    }
+
+    @Test
     void sendsNoSilenceAfterClose() {
         session.connect();
         FakeConnection c = connections.get(0);

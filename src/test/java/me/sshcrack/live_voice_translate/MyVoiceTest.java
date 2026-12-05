@@ -22,6 +22,9 @@ class MyVoiceTest {
     private ModConfig config;
     private final List<String> sent = new ArrayList<>();
     private boolean serverHasChannel = true;
+    private static final java.util.UUID ALICE = java.util.UUID.fromString("11111111-1111-4111-8111-111111111111");
+    private static final java.util.UUID BOB = java.util.UUID.fromString("22222222-2222-4222-8222-222222222222");
+    private java.util.UUID account = ALICE;
 
     @BeforeEach
     void setUp() {
@@ -33,12 +36,53 @@ class MyVoiceTest {
             return true;
         };
         MyVoice.onConnectionReset();
+        ModConfig.account = () -> account;
     }
 
     @AfterEach
     void tearDown() {
         MyVoice.config = ModConfig::get;
         MyVoice.sender = (protocol, notice, on) -> false;
+        ModConfig.account = () -> null;
+    }
+
+    @Test
+    void switchBelongsToTheAccountThatTurnedItOn() throws Exception {
+        config.setSharingMyVoice(true);
+        config.save();
+        account = BOB; // another account launched from the same game folder
+        assertFalse(config.isSharingMyVoice());
+        assertFalse(ModConfig.loadFrom(dir.resolve("c.properties"), "").isSharingMyVoice());
+        MyVoice.onServerList();
+        assertEquals(ConsentNotice.PROTOCOL + "/" + ConsentNotice.VERSION + "/false", sent.get(0));
+        account = ALICE;
+        assertTrue(ModConfig.loadFrom(dir.resolve("c.properties"), "").isSharingMyVoice());
+    }
+
+    @Test
+    void cantSwitchOnWithoutAKnownAccount() {
+        account = null;
+        config.setSharingMyVoice(true);
+        assertFalse(config.isSharingMyVoice());
+        account = ALICE;
+        assertFalse(config.isSharingMyVoice(), "nothing was stored for anyone");
+    }
+
+    @Test
+    void switchSavedBeforeAccountsCountedNeedsAFreshOptIn() {
+        Properties props = new Properties();
+        props.setProperty("shareMyVoice", "true");
+        props.setProperty("shareMyVoiceNotice", String.valueOf(ConsentNotice.VERSION));
+        assertFalse(ModConfig.fromProperties(dir.resolve("o.properties"), props, "").isSharingMyVoice());
+    }
+
+    @Test
+    void serverWithdrawalIsConfirmedEvenIfSwitchedOnAgainMeanwhile() {
+        config.setSharingMyVoice(true);
+        MyVoice.onServerRevoked();
+        assertFalse(config.isSharingMyVoice());
+        assertEquals(ConsentNotice.PROTOCOL + "/" + ConsentNotice.VERSION + "/false", sent.get(sent.size() - 1),
+            "the client tells the server it is off, so both end up off");
     }
 
     @Test

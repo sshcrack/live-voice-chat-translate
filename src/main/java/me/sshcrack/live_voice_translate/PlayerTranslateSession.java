@@ -38,6 +38,8 @@ public class PlayerTranslateSession implements TranslateConnection.Listener {
     private final TranslateConnection.Factory connectionFactory;
     private final LongSupplier clock;
     private volatile Consumer<GeminiError> errorListener = e -> { };
+    /** Whether the speaker's consent still holds; checked under the send lock right before anything is sent. */
+    private volatile java.util.function.BooleanSupplier consentCheck = () -> true;
     private final ConcurrentLinkedQueue<short[]> translatedFrames = new ConcurrentLinkedQueue<>();
     private final AtomicInteger queuedFrameCount = new AtomicInteger();
     private volatile long lastAudioTimestamp;
@@ -55,6 +57,14 @@ public class PlayerTranslateSession implements TranslateConnection.Listener {
     public PlayerTranslateSession(UUID playerId, String apiKey, String model, String targetLanguage, boolean echoTargetLanguage) {
         this(playerId, GeminiTranslateClientImpl.factory("session " + playerId, apiKey, model, targetLanguage, echoTargetLanguage),
             System::currentTimeMillis);
+    }
+
+    /**
+     * Set by the manager: the speaker's consent. Checked under the same lock as every send, so once a withdrawal is
+     * published nothing more goes out, even from a voice frame or timer tick that started just before.
+     */
+    public void setConsentCheck(java.util.function.BooleanSupplier consentCheck) {
+        this.consentCheck = consentCheck;
     }
 
     /** Called (on a socket thread) when the current connection fails or is closed by the server with an error. */
@@ -79,11 +89,11 @@ public class PlayerTranslateSession implements TranslateConnection.Listener {
 
     /** Feeds 48 kHz voice chat audio, sent on in ~100 ms chunks. Dropped while no connection is ready or after close. */
     public void feedAudio(short[] pcm48k) {
-        lastAudioTimestamp = clock.getAsLong();
         short[] chunk;
         TranslateConnection target;
         synchronized (this) {
-            target = closed ? null : audioTarget();
+            lastAudioTimestamp = clock.getAsLong();
+            target = closed || !consentCheck.getAsBoolean() ? null : audioTarget();
             if (target == null) {
                 pendingAudio = new short[0];
                 return;
@@ -109,10 +119,11 @@ public class PlayerTranslateSession implements TranslateConnection.Listener {
      * Doesn't count as the speaker talking, and sends nothing after {@link #close()}.
      */
     public void feedTailSilence() {
-        long quiet = clock.getAsLong() - lastAudioTimestamp;
-        if (quiet < TAIL_GAP_MS || quiet >= TAIL_GAP_MS + TAIL_SILENCE_MS) return;
         synchronized (this) {
-            TranslateConnection target = closed ? null : audioTarget();
+            // Decided under the lock, so a voice frame arriving meanwhile is never padded or sent early.
+            long quiet = clock.getAsLong() - lastAudioTimestamp;
+            if (quiet < TAIL_GAP_MS || quiet >= TAIL_GAP_MS + TAIL_SILENCE_MS) return;
+            TranslateConnection target = closed || !consentCheck.getAsBoolean() ? null : audioTarget();
             if (target == null) return;
             short[] chunk = new short[SEND_CHUNK_SAMPLES_16K];
             System.arraycopy(pendingAudio, 0, chunk, 0, Math.min(pendingAudio.length, chunk.length));

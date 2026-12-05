@@ -39,6 +39,12 @@ stonecutter parameters {
 	constants["devtools"] = providers.gradleProperty("live_voice_translate.devtools").orElse("false").map { it.toBoolean() }.get()
 }
 
+// A release must never contain the devtools test hooks (e.g. trusting offline-mode identities).
+if (providers.environmentVariable("MOD_IS_RELEASE").orNull == "true"
+	&& providers.gradleProperty("live_voice_translate.devtools").orElse("false").get().toBoolean()) {
+	throw GradleException("live_voice_translate.devtools=true can't be combined with MOD_IS_RELEASE=true")
+}
+
 // Only the targets verified in game are built for and published by the release workflow.
 val releaseTargets = providers.gradleProperty("live_voice_translate.release_targets").get()
 	.split(',').map { it.trim() }.filter { it.isNotEmpty() }

@@ -89,7 +89,10 @@ public final class ConsentServer {
     // A state report from the player's own mod client, received on the mod channel of their current connection.
     public static void onClientState(ServerPlayer player, int protocol, int noticeVersion, boolean on) {
         boolean was = SESSIONS.contains(player.getUUID());
-        ConsentSessions.Result result = SESSIONS.onClientState(player.getUUID(), protocol, noticeVersion, on, identitiesVerified());
+        // Per player too: an authenticating server can still let in an unverified LAN guest with an offline profile.
+        boolean verified = identitiesVerified() && (TEST_TRUST_OFFLINE
+            || !ConsentSessions.isOfflineProfile(player.getUUID(), player.getGameProfile().getName()));
+        ConsentSessions.Result result = SESSIONS.onClientState(player.getUUID(), protocol, noticeVersion, on, verified);
         switch (result) {
             case ON:
                 if (!was) LiveVoiceTranslate.LOGGER.info("[Consent] {} switched My voice on (mod client, notice v{})", player.getUUID(), noticeVersion);
@@ -104,8 +107,8 @@ public final class ConsentServer {
                     + "is not translated here.", ChatFormatting.YELLOW);
                 break;
             case REJECTED_UNVERIFIED:
-                if (on) message(player, "This server runs in offline mode and can't verify who is speaking, so your voice "
-                    + "is not translated here.", ChatFormatting.YELLOW);
+                if (on) message(player, "This server can't verify your account (offline mode or an unverified login), so "
+                    + "your voice is not translated here.", ChatFormatting.YELLOW);
                 break;
         }
         if (was != SESSIONS.contains(player.getUUID())) broadcast();

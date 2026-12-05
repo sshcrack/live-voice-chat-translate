@@ -37,6 +37,8 @@ public final class ClientUi {
             net.minecraft.client.player.LocalPlayer player = net.minecraft.client.Minecraft.getInstance().player;
             return player == null ? null : player.getUUID();
         };
+        // My voice belongs to the account that switched it on, not to the game folder.
+        ModConfig.account = () -> net.minecraft.client.Minecraft.getInstance().getUser().getProfileId();
         if (HAS_SCREENS) startFirstRunWatcher();
     }
 

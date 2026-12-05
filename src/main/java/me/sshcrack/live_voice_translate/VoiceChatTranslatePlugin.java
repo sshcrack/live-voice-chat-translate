@@ -50,7 +50,7 @@ public class VoiceChatTranslatePlugin implements VoicechatPlugin {
             if (replacement != null) event.setRawAudio(replacement);
         } catch (RuntimeException e) {
             // Never break voice chat playback because of a translation problem.
-            LiveVoiceTranslate.LOGGER.warn("Translation hook failed: {}", e.toString());
+            LiveVoiceTranslate.LOGGER.warn("Translation hook failed: {}", GeminiError.scrub(e.toString()));
         }
     }
 }

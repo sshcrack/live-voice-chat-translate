@@ -1,6 +1,5 @@
 package me.sshcrack.live_voice_translate;
 
-import de.maxhenkel.voicechat.api.Position;
 import de.maxhenkel.voicechat.api.VoicechatClientApi;
 import de.maxhenkel.voicechat.api.audiochannel.ClientAudioChannel;
 import de.maxhenkel.voicechat.api.audiochannel.ClientLocationalAudioChannel;
@@ -87,6 +86,8 @@ public class TranslationManager {
         ClientAudioChannel channel;
         double[] position;
         boolean queued;
+        /** The listener's Simple Voice Chat volume for this player, applied to the translation too. */
+        volatile float volume = 1f;
         short[] carry = new short[0];
         final java.util.ArrayDeque<short[]> frames = new java.util.ArrayDeque<>();
 
@@ -173,8 +174,11 @@ public class TranslationManager {
         Settings next = new Settings(config.isActive(), config.getApiKey(), config.getModel(),
             config.getTargetLanguage(gameLanguage), config.isRepeatSameLanguage(), config.getMaxWebSockets(),
             config.getOriginalAudioVolume());
+        // Under the lock, so a voice frame that read the old settings can't start a session after the clear.
+        synchronized (lock) {
+            settings = next;
+        }
         closeAll();
-        settings = next;
         lastError = null;
         blockedUntil = 0;
         LiveVoiceTranslate.LOGGER.info("Translation {} (model {}, target language {})",
@@ -188,9 +192,11 @@ public class TranslationManager {
     }
 
     public void onVoiceChatDisconnected() {
-        this.voiceChatConnected = false;
+        synchronized (lock) {
+            this.voiceChatConnected = false;
+            this.api = null;
+        }
         closeAll();
-        this.api = null;
     }
 
     /**
@@ -202,6 +208,12 @@ public class TranslationManager {
         if (!s.active) return null;
         UUID id = event.getId();
         if (ownChannels.contains(id)) return null; // our own translation playback
+        // Only a player's own microphone counts: proximity voice comes from the player's entity with the same id,
+        // group voice as static sound. Locational sounds and entity sounds from another id are plugin audio, which
+        // must not be translated under a player's consent.
+        if (event instanceof ClientReceiveSoundEvent.LocationalSound) return null;
+        if (event instanceof ClientReceiveSoundEvent.EntitySound
+            && !id.equals(((ClientReceiveSoundEvent.EntitySound) event).getEntityId())) return null;
         if (!consent.allows(id)) {
             // No verified opt-in by this speaker: never buffer or send their audio, and stop anything running.
             if (dropSpeaker(id) || loggedRefusals.add(id)) {
@@ -212,22 +224,24 @@ public class TranslationManager {
         short[] raw = event.getRawAudio();
         if (raw == null || raw.length == 0) return null;
         if (System.currentTimeMillis() < blockedUntil) return null;
+        float volume = PlayerVolume.get(id);
+        if (volume <= 0f) {
+            // Muted in Simple Voice Chat by this listener: not translated, and nothing is sent.
+            dropSpeaker(id);
+            return null;
+        }
 
         Speaker speaker;
         synchronized (lock) {
+            if (settings != s || !voiceChatConnected) return null; // settings changed or voice chat left meanwhile
             speaker = speakers.get(id);
             if (speaker == null) {
                 if (!consent.allows(id)) return null; // consent changed since the check above
                 speaker = startSpeaker(id, s, event);
                 if (speaker == null) return null;
             }
-            if (event instanceof ClientReceiveSoundEvent.LocationalSound) {
-                Position p = ((ClientReceiveSoundEvent.LocationalSound) event).getPosition();
-                speaker.position = new double[]{p.getX(), p.getY(), p.getZ()};
-                if (speaker.channel instanceof ClientLocationalAudioChannel) {
-                    ((ClientLocationalAudioChannel) speaker.channel).setLocation(p);
-                }
-            } else if (event instanceof ClientReceiveSoundEvent.EntitySound && speaker.channel instanceof ClientLocationalAudioChannel) {
+            speaker.volume = volume;
+            if (event instanceof ClientReceiveSoundEvent.EntitySound && speaker.channel instanceof ClientLocationalAudioChannel) {
                 // Proximity voice: the translation follows the speaker.
                 double[] pos = entityPosition(((ClientReceiveSoundEvent.EntitySound) event).getEntityId());
                 VoicechatClientApi currentApi = api;
@@ -274,6 +288,15 @@ public class TranslationManager {
         return true;
     }
 
+    static short[] scale(short[] pcm, float volume) {
+        if (volume == 1f) return pcm;
+        short[] out = new short[pcm.length];
+        for (int i = 0; i < pcm.length; i++) {
+            out[i] = (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, Math.round(pcm[i] * volume)));
+        }
+        return out;
+    }
+
     static short[] duck(short[] raw, float volume) {
         if (volume >= 1f) return null;
         short[] out = new short[raw.length];
@@ -284,8 +307,14 @@ public class TranslationManager {
     private Speaker startSpeaker(UUID id, Settings s, ClientReceiveSoundEvent event) {
         VoicechatClientApi api = this.api;
         if (api == null) return null;
+        if (!ModConfig.isPlausibleKey(s.apiKey)) {
+            // Never open a socket with a malformed key: it ends up in the request URL and error messages.
+            onSessionError(id, new GeminiError(GeminiError.Kind.INVALID_KEY, "malformed key"));
+            return null;
+        }
         PlayerTranslateSession session = sessionFactory.create(id, s);
         session.setErrorListener(error -> onSessionError(id, error));
+        session.setConsentCheck(() -> consent.allows(id));
         Speaker speaker = new Speaker(id, session);
         speaker.channel = createChannel(api, event);
         ownChannels.add(speaker.channel.getId());
@@ -313,11 +342,6 @@ public class TranslationManager {
                 channel.setDistance(e.getDistance());
                 return channel;
             }
-        } else if (event instanceof ClientReceiveSoundEvent.LocationalSound) {
-            ClientReceiveSoundEvent.LocationalSound e = (ClientReceiveSoundEvent.LocationalSound) event;
-            ClientLocationalAudioChannel channel = api.createLocationalAudioChannel(channelId, e.getPosition());
-            channel.setDistance(e.getDistance());
-            return channel;
         }
         return api.createStaticAudioChannel(channelId);
     }
@@ -399,8 +423,9 @@ public class TranslationManager {
                 speaker.carry = Arrays.copyOfRange(joined, off, joined.length);
             }
             short[] frame = speaker.frames.pollFirst();
-            if (frame != null && speaker.channel != null) {
-                speaker.channel.play(frame);
+            // Checked right before playing: a speaker removed meanwhile (e.g. consent withdrawn) plays nothing more.
+            if (frame != null && speaker.channel != null && !speaker.session.isDead()) {
+                speaker.channel.play(scale(frame, speaker.volume));
                 translatedFrames++;
             }
         }

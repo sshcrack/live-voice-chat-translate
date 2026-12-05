@@ -46,6 +46,15 @@ public final class ConsentSessions {
         return Result.OFF;
     }
 
+    /**
+     * True if the id is the one Minecraft derives from the name for unauthenticated (offline) profiles, e.g. a LAN
+     * guest whose login couldn't be verified on an otherwise authenticating server. Such identities are never trusted.
+     */
+    public static boolean isOfflineProfile(UUID id, String name) {
+        return id.version() == 3
+            && id.equals(UUID.nameUUIDFromBytes(("OfflinePlayer:" + name).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+
     /** Ends a player's consent (logout or withdrawal). Returns whether they were listed. */
     public synchronized boolean remove(UUID player) {
         return consenting.remove(player);

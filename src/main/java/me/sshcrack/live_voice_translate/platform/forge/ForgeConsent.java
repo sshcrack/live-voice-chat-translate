@@ -131,7 +131,10 @@ public final class ForgeConsent {
             .decoder(StateMessage::read)
             .consumerMainThread((message, context) -> {
                 ServerPlayer player = context.get().getSender();
-                if (player != null) ConsentServer.onClientState(player, message.protocol, message.noticeVersion, message.on);
+                // Only from a client that negotiated this mod's channel on this connection.
+                if (player != null && channel.isRemotePresent(player.connection.connection)) {
+                    ConsentServer.onClientState(player, message.protocol, message.noticeVersion, message.on);
+                }
             })
             .add();
         channel.messageBuilder(RevokedMessage.class, 2, NetworkDirection.PLAY_TO_CLIENT)

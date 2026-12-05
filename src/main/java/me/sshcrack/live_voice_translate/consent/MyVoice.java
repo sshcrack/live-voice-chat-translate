@@ -63,7 +63,10 @@ public final class MyVoice {
     /** The server revoked (e.g. /voicetranslate consent withdraw): switch it off here too. */
     public static void onServerRevoked() {
         ModConfig c = config.get();
-        if (!c.isSharingMyVoice()) return;
+        if (!c.isSharingMyVoice()) {
+            report();
+            return;
+        }
         c.setSharingMyVoice(false);
         try {
             c.save();
@@ -71,6 +74,8 @@ public final class MyVoice {
             LiveVoiceTranslate.LOGGER.error("[Consent] Could not save My voice = off: {}", e.toString());
         }
         SpeakerConsent.get().revokeLocally(self.get());
+        // Confirm "off" to the server, so it ends up off even if the switch was turned on again meanwhile.
+        report();
         LiveVoiceTranslate.LOGGER.info("[Consent] My voice switched off (withdrawn on the server)");
         notifier.accept("My voice is now off: other players no longer translate your voice.");
     }
