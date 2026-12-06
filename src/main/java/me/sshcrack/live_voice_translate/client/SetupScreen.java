@@ -11,6 +11,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -30,6 +31,8 @@ import java.util.Optional;
 public class SetupScreen extends LayoutScreen {
 
     static final String KEY_URL = "https://aistudio.google.com/apikey";
+    /** One-minute screen recording of getting a key (account details blurred). */
+    static final String KEY_VIDEO_URL = "https://sshcrack.me/demo/live-voice-translate/api-key-tutorial.mp4";
 
     enum Page { WELCOME, MY_VOICE, PRIVACY, KEY, FINISH }
 
@@ -180,8 +183,16 @@ public class SetupScreen extends LayoutScreen {
         gap(4);
         text("1. Open Google AI Studio and sign in   2. Create API key   3. Paste it here", WHITE);
         gap(4);
-        rowButton(Component.literal("Open " + KEY_URL.replace("https://", "")),
-            b -> Util.getPlatform().openUri(KEY_URL), "Opens your web browser");
+        int videoW = 96;
+        addRenderableWidget(Button.builder(Component.literal("Open " + KEY_URL.replace("https://", "")),
+                b -> Util.getPlatform().openUri(KEY_URL))
+            .bounds(left(), cursorY, columnWidth() - videoW - 4, 20)
+            .tooltip(Tooltip.create(Component.literal("Opens your web browser"))).build());
+        addRenderableWidget(Button.builder(Component.literal("▶ How (1 min)"),
+                b -> Util.getPlatform().openUri(KEY_VIDEO_URL))
+            .bounds(left() + columnWidth() - videoW, cursorY, videoW, 20)
+            .tooltip(Tooltip.create(Component.literal("A one-minute video showing these steps. Opens your web browser"))).build());
+        cursorY += 24;
         if (config.isApiKeyFromEnvironment()) {
             text("Using the key from the GEMINI_API_KEY environment variable: " + ModConfig.mask(config.getApiKey()), GREEN);
             gap(4);
