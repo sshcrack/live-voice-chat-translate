@@ -39,6 +39,14 @@ class GeminiErrorTest {
     }
 
     @Test
+    void scrubsNewStyleKeysAndTokens() {
+        String scrubbed = GeminiError.scrub("bad AQ.FakeTestKeyNotReal_0000-0000 at ?access_token=FakeTokenNotReal0000");
+        assertFalse(scrubbed.contains("FakeTestKeyNotReal"));
+        assertFalse(scrubbed.contains("FakeTokenNotReal"));
+        assertTrue(scrubbed.contains("access_token=<key>"));
+    }
+
+    @Test
     void duckScalesAndFullVolumeLeavesAudioAlone() {
         assertNull(TranslationManager.duck(new short[]{100}, 1f));
         assertArrayEquals(new short[]{25, -50}, TranslationManager.duck(new short[]{100, -200}, 0.25f));

@@ -58,7 +58,8 @@ public final class GeminiError {
 
     /** Defensive: strips anything that looks like a key or a URL query from server text. */
     static String scrub(String text) {
-        return text.replaceAll("AIza[0-9A-Za-z_\\-]{10,}", "<key>").replaceAll("key=[^&\\s]+", "key=<key>");
+        return text.replaceAll("AIza[0-9A-Za-z_\\-]{10,}", "<key>").replaceAll("AQ\\.[0-9A-Za-z_.\\-]{10,}", "<key>")
+            .replaceAll("(key|access_token)=[^&\\s]+", "$1=<key>");
     }
 
     public String message() {

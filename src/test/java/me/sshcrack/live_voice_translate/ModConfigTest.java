@@ -31,6 +31,15 @@ class ModConfigTest {
     }
 
     @Test
+    void acceptsClassicAndNewStyleKeyFormats() {
+        assertTrue(ModConfig.isPlausibleKey("AIzaFakeTestKeyNotReal00000000000000000"));
+        assertTrue(ModConfig.isPlausibleKey("AQ.FakeTestKeyNotReal_0000-0000000000000000000000000"));
+        assertFalse(ModConfig.isPlausibleKey("AIza key pasted with spaces"));
+        assertFalse(ModConfig.isPlausibleKey("short"));
+        assertFalse(ModConfig.isPlausibleKey(null));
+    }
+
+    @Test
     void activeOnlyWithKeyConsentAndEnabled() {
         ModConfig config = parse(new Properties(), null);
         config.setApiKey("k");

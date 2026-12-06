@@ -318,7 +318,8 @@ public class ModConfig {
 
     /** Gemini keys only use these characters; anything else is a paste error and is never sent. */
     public static boolean isPlausibleKey(String key) {
-        return key != null && key.matches("[A-Za-z0-9_\\-]{20,100}");
+        // Classic keys look like "AIza…" (39 chars); newer AI Studio keys look like "AQ.…" (with a dot).
+        return key != null && key.matches("[A-Za-z0-9_.\\-]{20,200}");
     }
 
     /** Masks a key for display: only the last four characters stay visible. */
