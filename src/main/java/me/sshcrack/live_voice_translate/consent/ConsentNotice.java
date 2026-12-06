@@ -18,7 +18,7 @@ public final class ConsentNotice {
     /** Wire format of the consent messages. Anything else is rejected (fail closed). */
     public static final int PROTOCOL = 2;
     /** Version of the notice text below. */
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
     /** Root command: {@code /voicetranslate consent} explains, {@code ... withdraw} revokes. */
     public static final String COMMAND = "voicetranslate";
     /** Upper bound for the consent list a client accepts in one message. */
@@ -26,14 +26,11 @@ public final class ConsentNotice {
 
     /** The notice a speaker reads before switching on "My voice". */
     public static final List<String> TEXT = Collections.unmodifiableList(Arrays.asList(
-        "If you switch this on, other players on the same server who use Live Voice Chat Translate send your "
-            + "Simple Voice Chat audio to Google's Gemini API with their own API key, and hear a translation.",
-        "Google processes your voice under the terms of that player's key; on Gemini's free tier Google may use it "
-            + "to improve its products. The mod stores no recordings.",
-        "Only your own voice, only while you are connected with this mod and the switch is on. Nobody can switch "
-            + "it on for you, and it never applies without the mod.",
-        "Switch it off any time (My voice in the mod's settings, or /" + COMMAND + " consent withdraw): translation "
-            + "of your voice stops right away. Audio already sent can't be recalled."
+        "Players with this mod can then send your voice chat audio to Google Gemini, with their own API key, to "
+            + "hear it translated. Google's terms apply (the free tier may use it to improve Google's products). "
+            + "The mod records nothing.",
+        "Only while you're connected with this mod and the switch is on. Turn it off any time and translation "
+            + "stops at once; audio already sent can't be recalled."
     ));
 
     private ConsentNotice() {
