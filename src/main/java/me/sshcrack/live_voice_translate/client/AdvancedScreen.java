@@ -63,6 +63,13 @@ class AdvancedScreen extends LayoutScreen {
             save();
         }, "Each translated speaker is one Gemini session and costs money while they talk.");
 
+        rowButton(serverKeyLabel(), b -> {
+            config.setUseServerKey(!config.isUseServerKey());
+            b.setMessage(serverKeyLabel());
+            save();
+        }, "Some servers provide translation, so you don't need your own key there (the server pays). The server only "
+            + "hands out short-lived tokens. Off: always use your own key.");
+
         rowButton(repeatLabel(), b -> {
             config.setRepeatSameLanguage(!config.isRepeatSameLanguage());
             b.setMessage(repeatLabel());
@@ -77,6 +84,7 @@ class AdvancedScreen extends LayoutScreen {
                 config.setOriginalAudioVolume(ModConfig.DEFAULT_ORIGINAL_VOLUME);
                 config.setMaxWebSockets(ModConfig.MAX_WEB_SOCKETS_CAP);
                 config.setRepeatSameLanguage(true);
+                config.setUseServerKey(true);
                 save();
                 minecraft.setScreen(new AdvancedScreen(parent));
             },
@@ -91,6 +99,10 @@ class AdvancedScreen extends LayoutScreen {
     private Component maxLabel() {
         return Component.literal("Translate at most " + config.getMaxWebSockets() + " player"
             + (config.getMaxWebSockets() == 1 ? "" : "s") + " at once");
+    }
+
+    private Component serverKeyLabel() {
+        return Component.literal("Use the server's key when it provides one: " + (config.isUseServerKey() ? "On" : "Off"));
     }
 
     private Component repeatLabel() {

@@ -1,6 +1,6 @@
 # Speaker consent: online-mode two-client test
 
-Release gate for 0.1.0 (consent v2: protocol 2, notice v3). Needs two Mojang-authenticated accounts whose owners
+Release gate (consent v2: protocol 2, notice v4). Needs two Mojang-authenticated accounts whose owners
 agreed to take part, a server in **online mode** that only they can join (whitelist), and synthetic speech played
 into the speaker's microphone. Never use a recording of anyone who didn't agree.
 
@@ -10,7 +10,7 @@ Use the release jars, never a devtools build; check that the server log has no `
 
 - [ ] Server: NeoForge 1.21.1 (then repeat on Forge 1.20.1) with Simple Voice Chat, Gemini Live Library and the
       candidate jar (record its SHA-256). `online-mode=true`, `white-list=true` with only accounts A and B.
-- [ ] Server log on start: `[Consent] Speaker consent ready (protocol 2, notice v3)` and no `TEST BUILD`.
+- [ ] Server log on start: `[Consent] Speaker consent ready (protocol 2, notice v4)` and no `TEST BUILD`.
 - [ ] Client L (listener, account A): candidate jar, own Gemini key, translation on, target language English.
 - [ ] Client S (speaker, account B): same jar, a fresh config (no `live_voice_translate.properties`).
 - [ ] A second installation for account B **without** this mod (Simple Voice Chat only).
@@ -26,7 +26,7 @@ Use the release jars, never a devtools build; check that the server log has no `
 3. [ ] B leaves and joins **with the mod**, fresh config, skips setup. [`My voice` off; server logs nothing for B;
        L's list 0; not translated.]
 4. [ ] On S, run setup: privacy page, My voice page, read the notice, switch on, finish. [Server logs
-       `<B> switched My voice on (mod client, notice v3)`; L's list 1; S's Config shows "active on this server".]
+       `<B> switched My voice on (mod client, notice v4)`; L's list 1; S's Config shows "active on this server".]
 5. [ ] B speaks. [L opens a session and hears the English translation from B's position; original ducked.]
 6. [ ] B logs out. [Server logs `left; their consent ended with the connection`; L's list 0.]
 7. [ ] B rejoins **without the mod** on the same account (previously opted in). [Not translated; `accept`

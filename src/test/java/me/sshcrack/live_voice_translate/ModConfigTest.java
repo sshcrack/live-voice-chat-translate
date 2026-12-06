@@ -48,7 +48,19 @@ class ModConfigTest {
         config.setPrivacyAccepted(true);
         assertTrue(config.isActive());
         config.setApiKey("  ");
+        assertTrue(config.isActive(), "servers' keys are allowed by default");
+        config.setUseServerKey(false);
         assertFalse(config.isActive(), "needs a key");
+    }
+
+    @Test
+    void useServerKeyIsOnByDefaultAndSaved() throws Exception {
+        assertTrue(parse(new Properties(), null).isUseServerKey());
+        Path file = dir.resolve("s.properties");
+        ModConfig config = ModConfig.loadFrom(file, null);
+        config.setUseServerKey(false);
+        config.save();
+        assertFalse(ModConfig.loadFrom(file, null).isUseServerKey());
     }
 
     @Test

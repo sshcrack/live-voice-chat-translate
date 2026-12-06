@@ -17,6 +17,7 @@ public class ForgeClientEventSubscriber {
 		LiveVoiceTranslate.onInitializeClient();
 		//? if >=1.20.1 {
 		ForgeConsent.initClient();
+		ForgeServerKey.initClient();
 		// Globe next to translated players' names, globe button in Simple Voice Chat's screen.
 		net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.client.event.RenderNameTagEvent e) ->
 			e.setContent(me.sshcrack.live_voice_translate.client.VoiceChatUi.decorateNameTag(e.getEntity(), e.getContent())));

@@ -57,8 +57,12 @@ public class PlayerTranslateSession implements TranslateConnection.Listener {
     private boolean failed;
 
     public PlayerTranslateSession(UUID playerId, String apiKey, String model, String targetLanguage, boolean echoTargetLanguage) {
-        this(playerId, GeminiTranslateClientImpl.factory("session " + playerId, apiKey, model, targetLanguage, echoTargetLanguage),
-            System::currentTimeMillis);
+        this(playerId, GeminiTranslateClientImpl.factory("session " + playerId, apiKey, model, targetLanguage, echoTargetLanguage));
+    }
+
+    /** @param connectionFactory opens each connection (own key, or a token from the server) */
+    public PlayerTranslateSession(UUID playerId, TranslateConnection.Factory connectionFactory) {
+        this(playerId, connectionFactory, System::currentTimeMillis);
     }
 
     /**

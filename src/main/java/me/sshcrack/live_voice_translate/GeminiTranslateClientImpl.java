@@ -2,6 +2,7 @@ package me.sshcrack.live_voice_translate;
 
 import com.google.gson.JsonObject;
 import me.sshcrack.gemini_live_lib.GeminiLiveTranslateClient;
+import me.sshcrack.gemini_live_lib.auth.GeminiCredential;
 import me.sshcrack.gemini_live_lib.gson.BidiGenerateContentSetup;
 import me.sshcrack.gemini_live_lib.gson.ClientMessages;
 import me.sshcrack.gemini_live_lib.gson.RealtimeInput;
@@ -26,7 +27,13 @@ public class GeminiTranslateClientImpl extends GeminiLiveTranslateClient impleme
     /** @param echoTargetLanguage repeat speech that is already in the target language */
     public GeminiTranslateClientImpl(String label, String apiKey, String model, String targetLanguage, boolean echoTargetLanguage,
                                      boolean transcripts, TranslateConnection.Listener listener) {
-        super(apiKey, model, targetLanguage, echoTargetLanguage, null);
+        this(label, GeminiCredential.apiKey(apiKey), model, targetLanguage, echoTargetLanguage, transcripts, listener);
+    }
+
+    /** @param credential the player's own key, or a token from the server ({@link GeminiCredential#ephemeralToken}) */
+    public GeminiTranslateClientImpl(String label, GeminiCredential credential, String model, String targetLanguage,
+                                     boolean echoTargetLanguage, boolean transcripts, TranslateConnection.Listener listener) {
+        super(credential, model, targetLanguage, echoTargetLanguage, null);
         this.label = label;
         this.listener = listener;
         this.transcripts = transcripts;
@@ -35,6 +42,22 @@ public class GeminiTranslateClientImpl extends GeminiLiveTranslateClient impleme
     public static TranslateConnection.Factory factory(String label, String apiKey, String model, String targetLanguage, boolean echoTargetLanguage) {
         return listener -> new GeminiTranslateClientImpl(label, apiKey, model, targetLanguage, echoTargetLanguage, false, listener);
     }
+
+    /**
+     * The setup a session for this translation sends, without transcripts. The server locks tokens to it, so it must
+     * be built exactly like a real session's. Creating the client opens nothing.
+     */
+    public static BidiGenerateContentSetup translateSetup(String model, String targetLanguage, boolean echoTargetLanguage) {
+        return new GeminiTranslateClientImpl("setup", GeminiCredential.apiKey("unused"), model, targetLanguage,
+            echoTargetLanguage, false, NO_LISTENER).getSetup();
+    }
+
+    private static final TranslateConnection.Listener NO_LISTENER = new TranslateConnection.Listener() {
+        @Override public void onReady(TranslateConnection connection) { }
+        @Override public void onTranslatedAudio(TranslateConnection connection, short[] pcm, int sampleRate) { }
+        @Override public void onGoAway(TranslateConnection connection, String timeLeft) { }
+        @Override public void onClosed(TranslateConnection connection, int code, String reason, boolean remote) { }
+    };
 
     @Override
     public BidiGenerateContentSetup getSetup() {

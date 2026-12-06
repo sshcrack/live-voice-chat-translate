@@ -7,6 +7,7 @@ import me.sshcrack.live_voice_translate.Languages;
 import me.sshcrack.live_voice_translate.ModConfig;
 import me.sshcrack.live_voice_translate.consent.ConsentNotice;
 import me.sshcrack.live_voice_translate.consent.MyVoice;
+import me.sshcrack.live_voice_translate.serverkey.ServerKeyClient;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
@@ -65,12 +66,17 @@ public class SetupScreen extends LayoutScreen {
     /** Opens setup at the first step that isn't done yet. */
     static SetupScreen resume(Screen parent) {
         Page page = Page.WELCOME;
-        if (config().isPrivacyAccepted()) page = config().hasApiKey() ? Page.FINISH : Page.KEY;
+        if (config().isPrivacyAccepted()) page = config().hasApiKey() || serverProvides() ? Page.FINISH : Page.KEY;
         return new SetupScreen(parent, page);
     }
 
     private static ModConfig config() {
         return ModConfig.get();
+    }
+
+    /** Whether the server we're on offers its key and the player lets the mod use it. */
+    private static boolean serverProvides() {
+        return config().isUseServerKey() && ServerKeyClient.get().isAvailable();
     }
 
     @Override
@@ -100,7 +106,8 @@ public class SetupScreen extends LayoutScreen {
         text("Players who opted in are translated by Google Gemini. You hear the translation about 2 seconds later, "
             + "from where they stand. Everyone else sounds normal.", WHITE);
         gap(6);
-        text("Takes about a minute. You'll need a free Gemini API key.", GRAY);
+        text(serverProvides() ? "Takes about a minute. This server provides translation, so you don't need an API key here."
+            : "Takes about a minute. You'll need a free Gemini API key (unless a server provides one).", GRAY);
         requirement("Simple Voice Chat", "voicechat");
         requirement("Gemini Live Library", "gemini_live_lib");
         bottomButtons(
@@ -118,7 +125,8 @@ public class SetupScreen extends LayoutScreen {
         text(Component.literal("Privacy").withStyle(ChatFormatting.BOLD), GOLD);
         gap(4);
         text("While translation is on, the voices of players who opted in themselves are sent to Google Gemini with "
-            + "your key. Google's terms apply (the free tier may use them to improve Google's products).", WHITE);
+            + "your key, or the server's if it provides one. Google's terms apply (the free tier may use them to "
+            + "improve Google's products).", WHITE);
         gap(2);
         text("Nobody else is ever sent. Nothing is sent until you switch translation on.", WHITE);
         gap(6);
@@ -181,6 +189,10 @@ public class SetupScreen extends LayoutScreen {
     private void initKey() {
         text(Component.literal("Your Gemini API key").withStyle(ChatFormatting.BOLD), AQUA);
         gap(4);
+        if (serverProvides()) {
+            text("✔ This server provides translation: no key needed here. Add your own for other servers.", GREEN);
+            gap(2);
+        }
         text("1. Open Google AI Studio and sign in   2. Create API key   3. Paste it here", WHITE);
         gap(4);
         int videoW = 96;
@@ -204,7 +216,7 @@ public class SetupScreen extends LayoutScreen {
             keyBox.setFormatter(this::formatKey);
             keyBox.setResponder(value -> {
                 keyDraft = value;
-                if (nextButton != null) nextButton.active = !value.trim().isEmpty();
+                if (nextButton != null) nextButton.active = !value.trim().isEmpty() || config.isUseServerKey();
             });
             addRenderableWidget(keyBox);
             addRenderableWidget(Button.builder(Component.literal(showKey ? "Hide" : "Show"), b -> {
@@ -223,7 +235,8 @@ public class SetupScreen extends LayoutScreen {
             Component.literal("Skip for now"), (Button.OnPress) b -> { storeKey(); skip(); },
             Component.literal("Next"), (Button.OnPress) b -> { storeKey(); minecraft.setScreen(go(Page.FINISH)); });
         nextButton = buttons.get(2);
-        nextButton.active = !currentKey().isEmpty();
+        // Without a key translation still works on servers that provide one.
+        nextButton.active = !currentKey().isEmpty() || config.isUseServerKey();
     }
 
     private FormattedCharSequence formatKey(String text, Integer offset) {
@@ -293,7 +306,9 @@ public class SetupScreen extends LayoutScreen {
                 save();
             })), "Speech in any of the 70+ supported languages is translated into this one.");
         if (!config.hasApiKey()) {
-            text("API key missing: go back and add one.", RED);
+            if (serverProvides()) text("No API key needed: this server provides translation.", GREEN);
+            else if (config.isUseServerKey()) text("No API key: translation works only on servers that provide one.", GOLD);
+            else text("API key missing: go back and add one.", RED);
         } else if (keyOk) {
             text("API key " + ModConfig.mask(config.getApiKey()) + " ✔ works", GREEN);
         } else {
@@ -306,7 +321,7 @@ public class SetupScreen extends LayoutScreen {
         boolean wasOn = config.isEnabled();
         Button on = rowButton(Component.literal(wasOn ? "Finish, keep translation on" : "Switch translation on")
             .withStyle(ChatFormatting.GREEN), b -> finish(true), null);
-        on.active = config.hasApiKey() && config.isPrivacyAccepted();
+        on.active = config.hasKeySource() && config.isPrivacyAccepted();
         bottomButtons(
             Component.literal("Back"), (Button.OnPress) b -> minecraft.setScreen(go(Page.KEY)),
             Component.literal(wasOn ? "Finish, switch it off" : "Finish, leave it off"), (Button.OnPress) b -> finish(false));
@@ -315,7 +330,7 @@ public class SetupScreen extends LayoutScreen {
     private void finish(boolean enable) {
         config.setSetupCompleted(true);
         config.setSetupSkipped(false);
-        config.setEnabled(enable && config.isPrivacyAccepted() && config.hasApiKey());
+        config.setEnabled(enable && config.isPrivacyAccepted() && config.hasKeySource());
         save();
         minecraft.setScreen(new SettingsScreen(parent));
     }

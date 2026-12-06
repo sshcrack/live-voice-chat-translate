@@ -14,6 +14,8 @@ public class NeoforgeEntrypoint {
 		//? if <=1.21.1 {
 		// Speaker consent (server list, command). Without it no speaker is ever translated.
 		NeoforgeConsent.init(modBus);
+		// Server-provided translation: tokens from the server's key (off unless the server configures a key).
+		NeoforgeServerKey.init(modBus);
 		//?}
 	}
 }

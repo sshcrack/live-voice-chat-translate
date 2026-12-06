@@ -15,6 +15,7 @@ public class NeoforgeClientEventSubscriber {
 		LiveVoiceTranslate.onInitializeClient();
 		//? if <=1.21.1 {
 		NeoforgeConsent.initClient();
+		NeoforgeServerKey.initClient();
 		// Globe next to translated players' names, globe button in Simple Voice Chat's screen.
 		net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.RenderNameTagEvent.class,
 			e -> e.setContent(me.sshcrack.live_voice_translate.client.VoiceChatUi.decorateNameTag(e.getEntity(), e.getContent())));

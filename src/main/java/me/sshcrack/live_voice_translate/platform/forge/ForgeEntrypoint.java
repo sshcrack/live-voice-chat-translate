@@ -13,6 +13,8 @@ public class ForgeEntrypoint {
 		//? if >=1.20.1 {
 		// Speaker consent (server list, command). Without it no speaker is ever translated.
 		ForgeConsent.init();
+		// Server-provided translation: tokens from the server's key (off unless the server configures a key).
+		ForgeServerKey.init();
 		//?}
 	}
 }

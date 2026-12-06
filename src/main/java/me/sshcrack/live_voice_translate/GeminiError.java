@@ -12,6 +12,9 @@ public final class GeminiError {
         MODEL_UNAVAILABLE("This translation model is not available for your key. Try the other model in Advanced settings."),
         NETWORK("Could not reach Google's Gemini servers. Check your internet connection."),
         TIMEOUT("Gemini did not answer in time. Check your connection and try again."),
+        NO_KEY("No API key: add one in the settings, or play on a server that provides translation."),
+        SERVER_KEY("The server's translation key isn't working right now. Try again later, or use your own key."),
+        SERVER_LIMIT("You've reached this server's translation limit for now. Try again later, or use your own key."),
         OTHER("Gemini closed the connection unexpectedly.");
 
         public final String advice;
@@ -47,6 +50,9 @@ public final class GeminiError {
     }
 
     public static GeminiError fromException(Exception e) {
+        if (e instanceof me.sshcrack.live_voice_translate.serverkey.ServerKeyClient.TokenException) {
+            return ((me.sshcrack.live_voice_translate.serverkey.ServerKeyClient.TokenException) e).error;
+        }
         String type = e.getClass().getSimpleName();
         if (e instanceof java.net.UnknownHostException || e instanceof java.net.ConnectException
             || e instanceof java.net.NoRouteToHostException || e instanceof java.net.SocketException) {

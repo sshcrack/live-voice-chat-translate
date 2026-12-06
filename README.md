@@ -17,14 +17,14 @@ All Rights Reserved, see [LICENSE](LICENSE). Portions derived from
 [stonecutter-mod-template](https://github.com/rotgruengelb/stonecutter-mod-template) stay under the MIT License;
 see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-## Supported versions (0.1.0)
+## Supported versions (0.2.0)
 
 Only these combinations are tested and released:
 
 | Minecraft | Loader | Simple Voice Chat | Gemini Live Library |
 |---|---|---|---|
-| 1.21.1 | NeoForge 21.1.x (tested 21.1.233) | 1.21.1-2.6.x (tested 2.6.18) | 2.5.0 |
-| 1.20.1 | Forge 47.x (tested 47.4.20) | 1.20.1-2.6.x (tested 2.6.18) | 2.5.0 |
+| 1.21.1 | NeoForge 21.1.x (tested 21.1.233) | 1.21.1-2.6.x (tested 2.6.18) | 2.6.0 |
+| 1.20.1 | Forge 47.x (tested 47.4.20) | 1.20.1-2.6.x (tested 2.6.18) | 2.6.0 |
 
 The other Stonecutter targets compile, but are not released: Gemini Live Library is only built for these two,
 and the setup screens exist only for 1.20.1-1.21.1 (Fabric would also need Mod Menu for the settings entry).
@@ -36,7 +36,8 @@ and the setup screens exist only for 1.20.1-1.21.1 (Fabric would also need Mod M
 2. The setup opens on the title screen (Skip lets you finish it later from Mods > Live Voice Chat Translate >
    Config). It explains what happens, offers the optional "My voice" switch (no key or notice needed for
    that; "Done for now" stops there), asks you to confirm the privacy notice for translating others, helps you create and test a
-   Gemini API key, and picks the language (your game language by default).
+   Gemini API key (optional: on servers that provide translation you don't need one), and picks the language
+   (your game language by default).
 3. Translation stays **off** until you switch it on at the end of setup or in the settings. Nothing is sent to
    Google before that, except the optional "Test key" check, which sends no audio.
 4. Join a server running this mod where Simple Voice Chat is connected (finish Simple Voice Chat's own setup
@@ -45,8 +46,9 @@ and the setup screens exist only for 1.20.1-1.21.1 (Fabric would also need Mod M
    until a slot frees. Everyone else always sounds normal.
 
 **Privacy:** while translation is on, the voice audio of players who are connected with this mod and have
-switched on "My voice" themselves is sent to Google's Gemini API with your key; Google's terms for your key apply
-(on the free tier Google may use it to improve its products). Nobody else's audio is sent, buffered or stored.
+switched on "My voice" themselves is sent to Google's Gemini API with your key, or with the server's on servers
+that provide translation; Google's terms for that key apply (on the free tier Google may use it to improve its
+products). Nobody else's audio is sent, buffered or stored.
 Your own voice is only translated by others if you switch on "My voice" yourself (optional, off by default).
 
 ## Speaker consent
@@ -64,7 +66,7 @@ Your own voice is only translated by others if you switch on "My voice" yourself
 - Withdrawing (in Config or by command) takes effect at once: the server sends the new list to everyone,
   listeners close that speaker's Gemini session and drop their unsent and untranslated audio. Audio already sent
   can't be recalled.
-- The notice is versioned (currently v3) and the protocol too (2). A switch turned on for an older notice, or a
+- The notice is versioned (currently v4) and the protocol too (2). A switch turned on for an older notice, or a
   client or server of a different version, counts as off until the speaker turns it on again with matching
   versions.
 - Fail closed: no list from the server (server without the mod, or a different protocol or notice version),
@@ -76,10 +78,33 @@ Your own voice is only translated by others if you switch on "My voice" yourself
 
 ## For server owners
 
-Install Simple Voice Chat, Gemini Live Library and this mod on the server (online mode). The server makes no
-Gemini calls, needs no API key and stores nothing about consent: it only keeps, in memory, which connected
-players' mod clients have "My voice" switched on. On offline-mode servers, and behind a proxy that runs backends
-in offline mode, nobody is translated.
+Install Simple Voice Chat, Gemini Live Library and this mod on the server (online mode). By default the server
+makes no Gemini calls, needs no API key and stores nothing about consent: it only keeps, in memory, which
+connected players' mod clients have "My voice" switched on. On offline-mode servers, and behind a proxy that runs
+backends in offline mode, nobody is translated.
+
+### Providing translation (optional)
+
+Players normally use their own Gemini API key. A server can pay for translation instead, so players need no key:
+put a key in `config/live_voice_translate-server.properties` (created on first start, owner-only permissions; or
+set `LIVE_VOICE_TRANSLATE_SERVER_API_KEY`) and run `/voicetranslate serverkey reload` (or restart).
+
+```properties
+apiKey=
+# most tokens one player can get per hour; each speech burst a player hears needs one
+tokensPerPlayerPerHour=200
+```
+
+- Players never receive the key. For each translation session the player's mod asks the server for an
+  [ephemeral token](https://ai.google.dev/gemini-api/docs/ephemeral-tokens): single use, has to be used within a
+  minute, expires after 30 minutes, and is locked to translating into that player's language with a Live
+  Translate model, so it can't be used for anything else.
+- Only players whose identity the server verified get tokens (online mode; never offline LAN guests). Speaker
+  consent applies exactly as before: a token doesn't let anyone translate a player who didn't switch on "My voice".
+- Usage is billed to the server's key (paid tier about $0.04 per minute of translated speech, per listener).
+- `/voicetranslate serverkey` (permission level 3) shows the status and how many tokens were handed out.
+- Players who prefer their own key can switch off "Use the server's key when it provides one" in Advanced
+  settings.
 
 Status and errors (bad key, quota, network, unsupported language) show in the settings screen and in chat.
 After a key, model or language error, translation pauses until you change the setting.
@@ -104,6 +129,8 @@ maxWebSockets=3
 originalAudioVolume=0.25
 # also repeat speech that is already in your language
 repeatSameLanguage=true
+# use the server's key on servers that provide translation
+useServerKey=true
 ```
 
 ## Development

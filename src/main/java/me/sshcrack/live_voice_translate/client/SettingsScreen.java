@@ -37,6 +37,7 @@ public class SettingsScreen extends LayoutScreen {
                 save();
             })), "The language you want to hear.");
         String keyText = config.hasApiKey() ? ModConfig.mask(config.getApiKey()) : "not set";
+        if (TranslationManager.get().isUsingServerKey()) keyText += ", using the server's";
         rowButton(Component.literal("API key: " + keyText + "  (change / test)"),
             b -> minecraft.setScreen(new SetupScreen(this, SetupScreen.Page.KEY)), null);
         myVoiceButton();
@@ -76,7 +77,7 @@ public class SettingsScreen extends LayoutScreen {
     }
 
     private void toggle() {
-        if (!config.isEnabled() && (!config.isPrivacyAccepted() || !config.hasApiKey())) {
+        if (!config.isEnabled() && (!config.isPrivacyAccepted() || !config.hasKeySource())) {
             // Can't switch on without the notice and a key: finish setup first.
             minecraft.setScreen(SetupScreen.resume(this));
             return;
@@ -112,6 +113,10 @@ public class SettingsScreen extends LayoutScreen {
                     : status.consentSupport == SpeakerConsent.Support.INCOMPATIBLE
                     ? "On, but the server's mod version differs: nobody is translated."
                     : "On, but this server doesn't run the mod, so nobody can opt in: nobody is translated.";
+                break;
+            case NO_KEY:
+                color = GOLD;
+                line = "On, but you have no API key and this server doesn't provide one: add a key to translate here.";
                 break;
             case READY:
                 color = status.consentingSpeakers == 0 ? GOLD : GREEN;

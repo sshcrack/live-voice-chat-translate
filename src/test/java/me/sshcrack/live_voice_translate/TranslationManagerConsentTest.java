@@ -33,6 +33,8 @@ class TranslationManagerConsentTest {
 
     private final List<PlayerTranslateSessionTest.FakeConnection> connections = new ArrayList<>();
     private final List<UUID> sessionsFor = new ArrayList<>();
+    private final List<Boolean> viaServerKey = new ArrayList<>();
+    private boolean serverOffers;
     private SpeakerConsent consent;
     private TranslationManager manager;
 
@@ -52,8 +54,10 @@ class TranslationManagerConsentTest {
         PlayerVolume.lookup = id -> 1f;
         consent = newConsent();
         manager = new TranslationManager(consent);
-        manager.sessionFactory = (speaker, s) -> {
+        manager.serverKeyOffered = () -> serverOffers;
+        manager.sessionFactory = (speaker, s, serverKey) -> {
             sessionsFor.add(speaker);
+            viaServerKey.add(serverKey);
             return new PlayerTranslateSession(speaker, listener -> {
                 PlayerTranslateSessionTest.FakeConnection c = new PlayerTranslateSessionTest.FakeConnection(listener);
                 connections.add(c);
@@ -210,6 +214,63 @@ class TranslationManagerConsentTest {
         speak(ALICE, 50);
         assertTrue(sessionsFor.isEmpty());
         assertEquals(GeminiError.Kind.INVALID_KEY, manager.status().error.kind);
+    }
+
+    private void reloadWith(String key, boolean useServerKey) {
+        Properties props = new Properties();
+        props.setProperty("enabled", "true");
+        props.setProperty("privacyAccepted", "true");
+        props.setProperty("setupCompleted", "true");
+        props.setProperty("useServerKey", String.valueOf(useServerKey));
+        manager.reload(ModConfig.fromProperties(Paths.get("unused.properties"), props, key), "en_us");
+    }
+
+    @Test
+    void usesTheServersKeyWhereOfferedEvenWithAnOwnKey() {
+        serverOffers = true;
+        serverList(true, ALICE);
+        speak(ALICE, 5);
+        assertEquals(Collections.singletonList(true), viaServerKey);
+        assertTrue(manager.isUsingServerKey());
+    }
+
+    @Test
+    void ownKeyWhenTheServerOffersNoneOrThePlayerOptedOut() {
+        serverList(true, ALICE, BOB);
+        speak(ALICE, 5);
+        serverOffers = true;
+        reloadWith(KEY, false);
+        serverList(true, ALICE, BOB);
+        speak(BOB, 5);
+        assertEquals(Arrays.asList(false, false), viaServerKey);
+        assertFalse(manager.isUsingServerKey());
+    }
+
+    @Test
+    void withoutAnyKeyNothingIsOpenedAndStatusSaysSo() {
+        reloadWith("", true);
+        serverList(true, ALICE);
+        assertEquals(TranslationManager.State.NO_KEY, manager.status().state);
+        assertFalse(manager.wouldTranslate(ALICE));
+        speak(ALICE, 20);
+        assertTrue(sessionsFor.isEmpty());
+
+        // The same settings work as soon as the server offers its key.
+        serverOffers = true;
+        reloadWith("", true);
+        serverList(true, ALICE);
+        assertTrue(manager.wouldTranslate(ALICE));
+        speak(ALICE, 5);
+        assertEquals(Collections.singletonList(true), viaServerKey);
+    }
+
+    @Test
+    void serverKeyStillNeedsTheSpeakersConsent() {
+        serverOffers = true;
+        reloadWith("", true);
+        serverList(true, BOB);
+        speak(ALICE, 20);
+        assertTrue(sessionsFor.isEmpty());
     }
 
     @Test

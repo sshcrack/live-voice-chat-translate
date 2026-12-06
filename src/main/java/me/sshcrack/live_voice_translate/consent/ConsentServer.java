@@ -69,6 +69,13 @@ public final class ConsentServer {
         return s != null && (s.usesAuthentication() || TEST_TRUST_OFFLINE);
     }
 
+    // Whether this player's identity is verified. Per player too: an authenticating server can still let in an
+    // unverified LAN guest with an offline profile.
+    public static boolean isVerified(ServerPlayer player) {
+        return identitiesVerified() && (TEST_TRUST_OFFLINE
+            || !ConsentSessions.isOfflineProfile(player.getUUID(), player.getGameProfile().getName()));
+    }
+
     private static List<UUID> currentList() {
         return identitiesVerified() ? SESSIONS.list() : Collections.emptyList();
     }
@@ -89,9 +96,7 @@ public final class ConsentServer {
     // A state report from the player's own mod client, received on the mod channel of their current connection.
     public static void onClientState(ServerPlayer player, int protocol, int noticeVersion, boolean on) {
         boolean was = SESSIONS.contains(player.getUUID());
-        // Per player too: an authenticating server can still let in an unverified LAN guest with an offline profile.
-        boolean verified = identitiesVerified() && (TEST_TRUST_OFFLINE
-            || !ConsentSessions.isOfflineProfile(player.getUUID(), player.getGameProfile().getName()));
+        boolean verified = isVerified(player);
         ConsentSessions.Result result = SESSIONS.onClientState(player.getUUID(), protocol, noticeVersion, on, verified);
         switch (result) {
             case ON:

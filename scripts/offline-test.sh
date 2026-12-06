@@ -44,8 +44,8 @@ neo)
     INSTALLER_SHA256=311475c8315ed0be6b5f1dbbf5a377b6c0976457c0bd5aa6d19b0fe25fd77148
     SVC_URL="https://cdn.modrinth.com/data/9eGKb6K1/versions/eFhbQnrh/voicechat-neoforge-1.21.1-2.6.18.jar"
     SVC_SHA512=9990a758a9c1044af1dce3b96feaf7eeab91a8180fbf9e77388c1ee9983c2c0919710d87b917eb815457d926f00e68557c6a85eb8193d895ac8fe78fd7abb4c1
-    LIB_URL="https://cdn.modrinth.com/data/qUJFGi0e/versions/oGTdxY4J/gemini_live_lib-2.5.0-neoforge%2B1.21.1.jar"
-    LIB_SHA512=4a7c760c214fc771c70adf723b6a8c0a07cd343352c30c093355336d82d3da3acf4fc1e0221289d497864c4e083b1f9cd3c2f537776dd461a3656337d301dd62
+    LIB_URL="https://cdn.modrinth.com/data/qUJFGi0e/versions/epZ2Hb0a/gemini_live_lib-2.6.0-neoforge%2B1.21.1.jar"
+    LIB_SHA512=2137cb4d775884647963603e768bcc1b5ae7a673ad4de75505fe6e22e79283297e0895a5fe9088c3c175422a05990eb73d8deefa28ff63733e9ae98807efd4aa
     ;;
 forge)
     MC=1.20.1; LOADER=forge; PMC_VERSION="forge::1.20.1-47.4.20"
@@ -54,8 +54,8 @@ forge)
     INSTALLER_SHA256=0ebcf198609f925e0018842a79473ef74fda78534f86d82f2c0fdb26449c1fa4
     SVC_URL="https://cdn.modrinth.com/data/9eGKb6K1/versions/8jZe6s12/voicechat-forge-1.20.1-2.6.18.jar"
     SVC_SHA512=c07e9d593c3092aa05ecc8f666a19ab547ee0b0278f18b019fce6af7878f11a6e6c3c1408a7e124c96644ada2528f2f947720ac68795a7feec4e03107bb6a2cb
-    LIB_URL="https://cdn.modrinth.com/data/qUJFGi0e/versions/DvC51T7N/gemini_live_lib-2.5.0-forge%2B1.20.1.jar"
-    LIB_SHA512=002adc8a3a3c628eae2216f16f640deeb59fc67b2b7d53d3d1fc2b4fcd613e61f706d976da6d91a14996064d8c87f7ca5298121f727c677a770af75b392aaffd
+    LIB_URL="https://cdn.modrinth.com/data/qUJFGi0e/versions/vc6eniKD/gemini_live_lib-2.6.0-forge%2B1.20.1.jar"
+    LIB_SHA512=217806466ef8f9176a370fa661660a74470fc67cdded0ddda45d3c862131321b6a2cc661298b9fefca8d4b6abbf4e98407735c9a1be35dd33c0e3dcd5074081e
     ;;
 *) usage ;;
 esac

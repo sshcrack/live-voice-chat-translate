@@ -5,6 +5,7 @@ import de.maxhenkel.voicechat.api.audiochannel.ClientAudioChannel;
 import de.maxhenkel.voicechat.api.audiochannel.ClientLocationalAudioChannel;
 import de.maxhenkel.voicechat.api.events.ClientReceiveSoundEvent;
 import me.sshcrack.live_voice_translate.consent.SpeakerConsent;
+import me.sshcrack.live_voice_translate.serverkey.ServerKeyClient;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -46,6 +47,8 @@ public class TranslationManager {
         NO_VOICE_CHAT,
         /** Connected, but the server has no valid speaker consent list: nobody is translated. */
         NO_CONSENT_SUPPORT,
+        /** No own key, and this server doesn't provide one (or the player doesn't use servers' keys). */
+        NO_KEY,
         /** Ready: waiting for someone to talk. */
         READY,
         /** At least one translation session is open. */
@@ -112,11 +115,15 @@ public class TranslationManager {
 
     /** Creates a speaker's session (replaced in tests so nothing connects to Gemini). */
     interface SessionFactory {
-        PlayerTranslateSession create(UUID speaker, Settings settings);
+        /** @param serverKey connect with tokens from the server instead of the player's own key */
+        PlayerTranslateSession create(UUID speaker, Settings settings, boolean serverKey);
     }
 
-    volatile SessionFactory sessionFactory = (speaker, s) ->
-        new PlayerTranslateSession(speaker, s.apiKey, s.model, s.targetLanguage, s.echo);
+    volatile SessionFactory sessionFactory = (speaker, s, serverKey) -> new PlayerTranslateSession(speaker, serverKey
+        ? TokenTranslateConnection.factory("session " + speaker, s.model, s.targetLanguage, s.echo)
+        : GeminiTranslateClientImpl.factory("session " + speaker, s.apiKey, s.model, s.targetLanguage, s.echo));
+    /** Whether the current server offers its key (replaced in tests). */
+    volatile java.util.function.BooleanSupplier serverKeyOffered = () -> ServerKeyClient.get().isAvailable();
     private volatile VoicechatClientApi api;
     private volatile boolean voiceChatConnected;
     private volatile Settings settings = Settings.off();
@@ -137,8 +144,10 @@ public class TranslationManager {
         final boolean echo;
         final int maxSockets;
         final float originalVolume;
+        final boolean useServerKey;
 
-        Settings(boolean active, String apiKey, String model, String targetLanguage, boolean echo, int maxSockets, float originalVolume) {
+        Settings(boolean active, String apiKey, String model, String targetLanguage, boolean echo, int maxSockets,
+                 float originalVolume, boolean useServerKey) {
             this.active = active;
             this.apiKey = apiKey;
             this.model = model;
@@ -146,10 +155,11 @@ public class TranslationManager {
             this.echo = echo;
             this.maxSockets = maxSockets;
             this.originalVolume = originalVolume;
+            this.useServerKey = useServerKey;
         }
 
         static Settings off() {
-            return new Settings(false, "", ModConfig.DEFAULT_MODEL, "en", true, 1, 1f);
+            return new Settings(false, "", ModConfig.DEFAULT_MODEL, "en", true, 1, 1f, false);
         }
     }
 
@@ -173,7 +183,7 @@ public class TranslationManager {
     public void reload(ModConfig config, String gameLanguage) {
         Settings next = new Settings(config.isActive(), config.getApiKey(), config.getModel(),
             config.getTargetLanguage(gameLanguage), config.isRepeatSameLanguage(), config.getMaxWebSockets(),
-            config.getOriginalAudioVolume());
+            config.getOriginalAudioVolume(), config.isUseServerKey());
         // Under the lock, so a voice frame that read the old settings can't start a session after the clear.
         synchronized (lock) {
             settings = next;
@@ -307,12 +317,19 @@ public class TranslationManager {
     private Speaker startSpeaker(UUID id, Settings s, ClientReceiveSoundEvent event) {
         VoicechatClientApi api = this.api;
         if (api == null) return null;
-        if (!ModConfig.isPlausibleKey(s.apiKey)) {
-            // Never open a socket with a malformed key: it ends up in the request URL and error messages.
+        // The server's key where offered (and allowed), otherwise the player's own.
+        boolean serverKey = s.useServerKey && serverKeyOffered.getAsBoolean();
+        if (!serverKey && s.apiKey.isEmpty()) {
+            onSessionError(id, new GeminiError(GeminiError.Kind.NO_KEY, ""));
+            return null;
+        }
+        if (!serverKey && !ModConfig.isPlausibleKey(s.apiKey)) {
+            // Never open a socket with a malformed key: it could end up in error messages.
             onSessionError(id, new GeminiError(GeminiError.Kind.INVALID_KEY, "malformed key"));
             return null;
         }
-        PlayerTranslateSession session = sessionFactory.create(id, s);
+        PlayerTranslateSession session = sessionFactory.create(id, s, serverKey);
+        if (serverKey) LiveVoiceTranslate.LOGGER.info("[TM] Translating {} with the server's key", id);
         session.setErrorListener(error -> onSessionError(id, error));
         session.setConsentCheck(() -> consent.allows(id));
         Speaker speaker = new Speaker(id, session);
@@ -376,6 +393,7 @@ public class TranslationManager {
                 blockedUntil = Long.MAX_VALUE; // until the settings change
                 break;
             case QUOTA:
+            case SERVER_LIMIT:
                 blockedUntil = now + 60_000;
                 break;
             default:
@@ -523,6 +541,7 @@ public class TranslationManager {
         else if (lastError != null && System.currentTimeMillis() < blockedUntil) state = State.ERROR;
         else if (!voiceChatConnected) state = State.NO_VOICE_CHAT;
         else if (consentSnapshot.support != SpeakerConsent.Support.SUPPORTED) state = State.NO_CONSENT_SUPPORT;
+        else if (!hasKey(s)) state = State.NO_KEY;
         else if (active > 0) state = State.TRANSLATING;
         else state = State.READY;
         return new Status(state, active, waiting, lastError, lastErrorAt, translatedFrames, consentSnapshot);
@@ -534,7 +553,18 @@ public class TranslationManager {
 
     /** Whether this speaker's voice would be translated for this player right now (translation on and consent). */
     public boolean wouldTranslate(UUID speaker) {
-        return settings.active && voiceChatConnected && consent.allows(speaker);
+        Settings s = settings;
+        return s.active && voiceChatConnected && hasKey(s) && consent.allows(speaker);
+    }
+
+    /** Whether the current server's key is used for new translations (offered, and allowed by the player). */
+    public boolean isUsingServerKey() {
+        Settings s = settings;
+        return s.active && s.useServerKey && serverKeyOffered.getAsBoolean();
+    }
+
+    private boolean hasKey(Settings s) {
+        return (s.useServerKey && serverKeyOffered.getAsBoolean()) || !s.apiKey.isEmpty();
     }
 
     /** Whether a translation of this speaker is running now (connected, not waiting for a slot). */

@@ -18,7 +18,7 @@ public final class ConsentNotice {
     /** Wire format of the consent messages. Anything else is rejected (fail closed). */
     public static final int PROTOCOL = 2;
     /** Version of the notice text below. */
-    public static final int VERSION = 3;
+    public static final int VERSION = 4;
     /** Root command: {@code /voicetranslate consent} explains, {@code ... withdraw} revokes. */
     public static final String COMMAND = "voicetranslate";
     /** Upper bound for the consent list a client accepts in one message. */
@@ -26,9 +26,9 @@ public final class ConsentNotice {
 
     /** The notice a speaker reads before switching on "My voice". */
     public static final List<String> TEXT = Collections.unmodifiableList(Arrays.asList(
-        "Players with this mod can then send your voice chat audio to Google Gemini, with their own API key, to "
-            + "hear it translated. Google's terms apply (the free tier may use it to improve Google's products). "
-            + "The mod records nothing.",
+        "Players with this mod can then send your voice chat audio to Google Gemini, with their own API key or one "
+            + "the server provides, to hear it translated. Google's terms apply (the free tier may use it to improve "
+            + "Google's products). The mod records nothing.",
         "Only while you're connected with this mod and the switch is on. Turn it off any time and translation "
             + "stops at once; audio already sent can't be recalled."
     ));

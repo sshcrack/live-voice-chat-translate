@@ -108,7 +108,9 @@ Controls to build:
 
 ## Client mode (shipped in 0.1.0)
 
-The listener's client translates incoming voices with the player's own key (c). It is opt-in (off until the
+The listener's client translates incoming voices with the player's own key (c), or since 0.2.0 with single-use
+ephemeral tokens the server mints with its own key (`serverkey` package: `server_key` channel, offer / request /
+response, tokens locked to the requested translate setup, per-player hourly limit). It is opt-in (off until the
 player accepts the privacy notice and switches it on in the setup screen) and handles proximity (entity),
 locational and group (static) voice packets.
 
@@ -118,7 +120,7 @@ their own mod (setup page or Config, default off, `ModConfig.shareMyVoice` plus 
 on for). Their client (`MyVoice`) reports it on every connection over an optional serverbound payload
 (`consent_state`: protocol, notice version, on/off); the server keeps it in memory for that connection only
 (`ConsentSessions`, cleared on join, leave and server stop; nothing on disk) and sends the list of consenting
-UUIDs to clients with the mod (`consent_list`, protocol 2, notice v3). Commands only explain and withdraw;
+UUIDs to clients with the mod (`consent_list`, protocol 2, notice v4). Commands only explain and withdraw;
 `accept` is refused, so a client without the mod can never be listed. Withdrawal by command also tells the
 speaker's client to switch off (`consent_revoked`). `TranslationManager` checks
 `SpeakerConsent.allows(senderId)` before touching a frame; no list, an unknown protocol/notice version, an

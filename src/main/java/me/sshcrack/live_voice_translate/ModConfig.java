@@ -43,6 +43,8 @@ public class ModConfig {
     private int maxWebSockets = MAX_WEB_SOCKETS_CAP;
     private float originalAudioVolume = DEFAULT_ORIGINAL_VOLUME;
     private boolean repeatSameLanguage = true;
+    /** Use the server's key on servers that offer one (instead of the player's own). */
+    private boolean useServerKey = true;
     /** The player's own consent for their own voice ("My voice"), and the notice version it was given for. */
     private boolean shareMyVoice;
     private int shareMyVoiceNotice;
@@ -92,6 +94,7 @@ public class ModConfig {
         c.setupCompleted = bool(props, "setupCompleted", false);
         c.setupSkipped = bool(props, "setupSkipped", false);
         c.repeatSameLanguage = bool(props, "repeatSameLanguage", true);
+        c.useServerKey = bool(props, "useServerKey", true);
         c.shareMyVoice = bool(props, "shareMyVoice", false);
         try {
             c.shareMyVoiceNotice = Integer.parseInt(props.getProperty("shareMyVoiceNotice", "0").trim());
@@ -160,6 +163,7 @@ public class ModConfig {
         props.setProperty("maxWebSockets", String.valueOf(maxWebSockets));
         props.setProperty("originalAudioVolume", String.valueOf(originalAudioVolume));
         props.setProperty("repeatSameLanguage", String.valueOf(repeatSameLanguage));
+        props.setProperty("useServerKey", String.valueOf(useServerKey));
         props.setProperty("shareMyVoice", String.valueOf(shareMyVoice));
         props.setProperty("shareMyVoiceNotice", String.valueOf(shareMyVoiceNotice));
         props.setProperty("shareMyVoiceAccount", shareMyVoiceAccount);
@@ -235,9 +239,26 @@ public class ModConfig {
         this.enabled = enabled;
     }
 
-    /** True when translation should actually run: switched on, notice accepted and a key present. */
+    /**
+     * True when translation should run: switched on, notice accepted and a key to use, the player's own or (where a
+     * server offers one) the server's.
+     */
     public boolean isActive() {
-        return enabled && privacyAccepted && hasApiKey();
+        return enabled && privacyAccepted && hasKeySource();
+    }
+
+    /** Whether translation can work somewhere: an own key, or servers' keys allowed. */
+    public boolean hasKeySource() {
+        return hasApiKey() || useServerKey;
+    }
+
+    /** Whether to use a server's key where one is offered. On by default. */
+    public boolean isUseServerKey() {
+        return useServerKey;
+    }
+
+    public void setUseServerKey(boolean useServerKey) {
+        this.useServerKey = useServerKey;
     }
 
     public boolean isPrivacyAccepted() {

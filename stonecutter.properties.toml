@@ -1,7 +1,7 @@
 mod.id = "live_voice_translate"
 mod.name = "Live Voice Chat Translate"
 mod.group = "me.sshcrack.live_voice_translate"
-mod.version = "0.1.1"
+mod.version = "0.2.0"
 mod.channel_tag = ""
 mod.description = "A real-time voice chat translation mod for Minecraft"
 mod.authors = ["sshcrack"]
@@ -15,7 +15,7 @@ mod.homepage_url = "https://github.com/sshcrack/voice-chat-translate"
 mod.issues_url = "https://github.com/sshcrack/voice-chat-translate/issues"
 voicechat_api_version = "2.6.13"
 voicechat_mod_version = "2.6.18"
-gemini_live_lib_version = "2.5.0"
+gemini_live_lib_version = "2.6.0"
 
 [fabric]
 deps.fabric-loader = "0.19.3"
