@@ -1,7 +1,7 @@
 mod.id = "live_voice_translate"
 mod.name = "Live Voice Chat Translate"
 mod.group = "me.sshcrack.live_voice_translate"
-mod.version = "0.1.0"
+mod.version = "0.1.1"
 mod.channel_tag = ""
 mod.description = "A real-time voice chat translation mod for Minecraft"
 mod.authors = ["sshcrack"]

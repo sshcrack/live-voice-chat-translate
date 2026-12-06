@@ -64,7 +64,7 @@ Your own voice is only translated by others if you switch on "My voice" yourself
 - Withdrawing (in Config or by command) takes effect at once: the server sends the new list to everyone,
   listeners close that speaker's Gemini session and drop their unsent and untranslated audio. Audio already sent
   can't be recalled.
-- The notice is versioned (currently v2) and the protocol too (2). A switch turned on for an older notice, or a
+- The notice is versioned (currently v3) and the protocol too (2). A switch turned on for an older notice, or a
   client or server of a different version, counts as off until the speaker turns it on again with matching
   versions.
 - Fail closed: no list from the server (server without the mod, or a different protocol or notice version),

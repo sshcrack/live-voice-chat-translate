@@ -118,7 +118,7 @@ their own mod (setup page or Config, default off, `ModConfig.shareMyVoice` plus 
 on for). Their client (`MyVoice`) reports it on every connection over an optional serverbound payload
 (`consent_state`: protocol, notice version, on/off); the server keeps it in memory for that connection only
 (`ConsentSessions`, cleared on join, leave and server stop; nothing on disk) and sends the list of consenting
-UUIDs to clients with the mod (`consent_list`, protocol 2, notice v2). Commands only explain and withdraw;
+UUIDs to clients with the mod (`consent_list`, protocol 2, notice v3). Commands only explain and withdraw;
 `accept` is refused, so a client without the mod can never be listed. Withdrawal by command also tells the
 speaker's client to switch off (`consent_revoked`). `TranslationManager` checks
 `SpeakerConsent.allows(senderId)` before touching a frame; no list, an unknown protocol/notice version, an
